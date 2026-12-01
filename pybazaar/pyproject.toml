@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pybazaar"
+version = "0.1.0"
+description = "Python 3 port of the Bazaar/Basilica2 collaborative-learning agent framework"
+requires-python = ">=3.10"
+dependencies = [
+    # The lobby runs Socket.IO 3.x (with allowEIO3); python-socketio 5.x speaks that protocol.
+    "python-socketio[asyncio_client]>=5.11,<6",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.23", "aiohttp>=3.9"]
+
+[project.scripts]
+pybazaar = "pybazaar.agents.operation:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
