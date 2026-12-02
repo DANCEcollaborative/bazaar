@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import xml.etree.ElementTree as ET
-from typing import Optional
+from typing import Callable, Optional
 
 from . import registry
 from .component import Component
@@ -31,6 +31,8 @@ class Agent:
         self.components: dict[str, Component] = {}
         self.connections: list[tuple[Component, Component]] = []
         self.has_ui = False
+        #: Called by ``dispose()`` (e.g. a plan's logout step). The launcher adds one that ends the process.
+        self.on_dispose: list[Callable[[], None]] = []
 
     # --- building ------------------------------------------------------------
     def add_component(self, component: Component) -> None:
@@ -55,6 +57,18 @@ class Agent:
     def stop(self) -> None:
         for c in self.components.values():
             c.stop()
+
+    def dispose(self) -> None:
+        """Stop for good: Java's ``agent.dispose(); System.exit(0)`` from a logout step."""
+        log.info("disposing agent %s", self.name)
+        callbacks = list(self.on_dispose)
+        if not callbacks:
+            self.stop()
+        for cb in callbacks:
+            try:
+                cb()
+            except Exception:
+                log.exception("dispose callback failed")
 
     async def idle(self, rounds: int = 3) -> None:
         """Wait until all component queues are drained (events can cascade, so check a few times)."""

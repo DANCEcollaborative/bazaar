@@ -5,13 +5,15 @@ A Python 3 port of the Bazaar / Basilica2 agent framework (`BasilicaCore`,
 `agent.xml` and `properties/*.properties` files as the Java agents, so an
 agent's `runtime/` folder works with either implementation.
 
-Status: **Phase 2**: the core framework, the TuTalkSlim dialogue engine and
-the tutorial-dialogue behaviours. Two agents run end to end over Socket.IO:
+Status: **Phase 3**: the core framework, the TuTalkSlim dialogue engine, the
+tutorial-dialogue behaviours, and macro-scripts (plans). Two agents run end to
+end over Socket.IO:
 
 * [`../PyEchoAgent`](../PyEchoAgent), a minimal example;
-* [`../JeopardyBigWGUAgent`](../JeopardyBigWGUAgent): choosing a question,
-  accepting it and answering it all work. Its plan, prompts and social
-  behaviours are Phases 3–4, and are skipped with an error in the log for now.
+* [`../JeopardyBigWGUAgent`](../JeopardyBigWGUAgent): the whole plan (images,
+  prompts, introductions, the game stage, the wrap-up and logout) and the
+  questions. Its social behaviours (Phase 4) are skipped with an error in
+  the log for now.
 
 ## Setup and tests
 
@@ -64,6 +66,9 @@ ignores that key).
 | TuTalkSlim `edu.cmu.cs.lti.tutalk.script` / `.slim` | `tutalk.script` / `tutalk.slim` |
 | `basilica2.tutor.events`, `TutorialTriggerWatcher` | `tutor.events`, `tutor.listeners.tutorial_trigger_watcher` |
 | dialogue config (`dialogues-example.xml`) | `tutor.dialogs.load_dialogs` |
+| `PresenceWatcher`, `IntroductionsHandler`, `PromptTable` | `agents.listeners.presence_watcher`, `agents.listeners.introductions_handler`, `agents.data.prompt_table` |
+| `plan.PlanExecutor`, `Plan`/`Stage`/`Step` | `agents.listeners.plan.executor`, `agents.listeners.plan.plan` |
+| `PromptStepHandler`, `GreetStepHandler`, `WhiteboardStepHandler`, `ChatLogHandler`, `LogoutStepHandler` | `agents.listeners.plan.handlers` |
 
 Method names are snake_case versions of the Java ones (`addProposal` →
 `add_proposal`). Handlers may be `async def`.
@@ -99,5 +104,17 @@ Method names are snake_case versions of the Java ones (`addProposal` →
   tutor reply (e.g. a lone "what?", which matches TuTalk's built-in
   `_dont_know_` concept) keeps the tutor waiting for an answer. Java stopped
   listening there, so the question was stuck.
+* Plans resume after a restart: finished steps and stages are appended to
+  `planstatus/<agent name>_<room>.planstatus.txt`, and a relaunch in the same
+  room skips them, as Java does in hands-free mode. Delete the file to start over.
+* A plan step whose type has no ported step handler is skipped with a warning.
+  Java waited at such a step until its timeout, or forever without one.
+  Not ported yet: `dialogue`, `listen`, `gated`, `process` and the rarer step
+  types, and `PresenceWatcher`'s `use_catch_up`.
+* `WhiteboardActor` is a no-op placeholder. Images are sent by the chat client
+  (`sendimage`), which is also how the Java agent shows them in the lobby.
+* Output pacing is the same as Java: at most one proposal is published every
+  2 s (`OutputCoordinator.DEFAULT_DELAY`, which tests lower), and a prompt
+  holds back other output for about its reading time.
 * Not ported yet: PSI/multimodal output to PSI, bot-message history listeners,
   `ImageEvent` (camera frames are ignored), XML-format logs (plain-text logs go to `runtime/logs/`).

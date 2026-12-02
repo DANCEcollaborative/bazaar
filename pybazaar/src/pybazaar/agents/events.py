@@ -248,3 +248,12 @@ class PromptEvent(Event):
         super().__init__(sender)
         self.text = text
         self.from_ = from_
+
+
+class LaunchEvent(Event):
+    """Enough students are here: start the plan (fired by ``PresenceWatcher``)."""
+
+    name = "LAUNCH_EVENT"
+
+    def __str__(self) -> str:
+        return "Launch Event!"

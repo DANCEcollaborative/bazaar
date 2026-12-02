@@ -39,11 +39,13 @@ msg_log = logging.getLogger("pybazaar.messages")
 @register("basilica2.agents.components.OutputCoordinator")
 class OutputCoordinator(Component):
     TYPE = "COORDINATOR"
+    #: Seconds between output ticks (Java hard-codes 2.0). Tests lower it before building an agent.
+    DEFAULT_DELAY = 2.0
 
     def __init__(self, agent, name, properties_file=None):
         super().__init__(agent, name, properties_file)
         p = self.properties
-        self.delay = 2.0
+        self.delay = self.DEFAULT_DELAY
         self.proposal_queue: list[PriorityEvent] = []
         self.recent_sources: list[AbstractPrioritySource] = []
         self.active_sources: dict[str, AbstractPrioritySource] = {}

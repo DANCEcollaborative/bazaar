@@ -48,6 +48,8 @@ class BasilicaAdapter:
         self.properties: Properties = load_properties(properties_file or f"{cls_name}.properties")
         self.log = logging.getLogger(f"{agent.name}.{cls_name}" if agent else cls_name)
         self._listening = False
+        #: Told when this object starts/stops listening (Java ``ListenerListener``); plan steps use it.
+        self.delegate = None
 
     # Override these ------------------------------------------------------
     def preprocess_event(self, source: "InputCoordinator", event: Event):
@@ -71,6 +73,8 @@ class BasilicaAdapter:
             source.add_preprocessor(c, self)
         for c in self.get_listener_event_classes():
             source.add_listener(c, self)
+        if self.delegate is not None:
+            self.delegate.started_listening(self, source)
 
     def stop_listening(self, source: "InputCoordinator") -> None:
         if not self._listening:
@@ -78,6 +82,15 @@ class BasilicaAdapter:
         self._listening = False
         source.remove_preprocessor(self)
         source.remove_listener(self)
+        delegate, self.delegate = self.delegate, None
+        if delegate is not None:
+            delegate.stopped_listening(self, source)
+
+    def set_delegate(self, delegate) -> None:
+        self.delegate = delegate
+
+    def is_listening(self) -> bool:
+        return self._listening
 
     def __repr__(self) -> str:
         return f"<{type(self).__name__}>"

@@ -141,7 +141,8 @@ async def _run(args: argparse.Namespace) -> None:
         except (NotImplementedError, RuntimeError):
             pass
 
-    await op.launch(room)
+    agent = await op.launch(room)
+    agent.on_dispose.append(stop.set)  # a plan's logout step ends the process, like Java's System.exit(0)
     try:
         await stop.wait()
     finally:

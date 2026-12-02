@@ -88,8 +88,8 @@ async def test_builds_jeopardy_agent_xml_unchanged(monkeypatch):
     agent = make_agent_from_xml("agent.xml", "jeopardybigwgu01")
     assert agent.name == "Sage the Owl_jeopardybigwgu01"
     assert agent.username == "Sage the Owl"
-    # WhiteboardActor isn't ported yet, so it is skipped; the rest are built and wired.
-    assert set(agent.components) == {"stateMemory", "client", "inputCoordinator", "outputCoordinator"}
+    # ccActor (WhiteboardActor) is an unconnected placeholder; images go out through the client.
+    assert set(agent.components) == {"stateMemory", "client", "ccActor", "inputCoordinator", "outputCoordinator"}
     inp = agent.get_component("inputCoordinator")
     assert inp in agent.get_component("client").outgoing
     assert inp in inp.outgoing

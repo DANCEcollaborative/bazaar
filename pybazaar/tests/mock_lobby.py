@@ -2,8 +2,8 @@
 
 Implements only what agents and simple clients use, with the same event names
 and argument order as ``bazaar_server_lobby/lobby/server_lobby_https.js``:
-``adduser``, ``sendchat``, ``sendchatwithroom`` in; ``updatechat``,
-``updateusers``, ``updatepresence`` out.
+``adduser``, ``sendchat``, ``sendchatwithroom``, ``sendimage`` in; ``updatechat``,
+``updateusers``, ``updatepresence``, ``updateimage`` out.
 
 Run standalone: ``python tests/mock_lobby.py [port]`` (Socket.IO path ``/bazsocket/socket.io``).
 """
@@ -49,6 +49,12 @@ def make_server() -> tuple[socketio.AsyncServer, web.Application, dict]:
     @sio.on("sendchatwithroom")
     async def sendchatwithroom(sid, room, text):
         await _chat(sid, room, text)
+
+    @sio.on("sendimage")
+    async def sendimage(sid, url):
+        room, username = sessions.get(sid, ("", "unknown"))
+        log.append(("image", room, username, url))
+        await sio.emit("updateimage", (username, url), room=room)
 
     @sio.event
     async def disconnect(sid, *args):
