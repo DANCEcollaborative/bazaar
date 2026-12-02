@@ -31,6 +31,10 @@ _BUILTIN: dict[str, str] = {
     "basilica2.agents.components.InputCoordinator": "pybazaar.agents.components.input_coordinator:InputCoordinator",
     "basilica2.agents.components.OutputCoordinator": "pybazaar.agents.components.output_coordinator:OutputCoordinator",
     "basilica2.agents.components.StateMemory": "pybazaar.agents.components.state_memory:StateMemory",
+    # BaseAgent listeners
+    "basilica2.agents.listeners.MessageAnnotator": "pybazaar.agents.listeners.message_annotator:MessageAnnotator",
+    # TutorAgent listeners
+    "basilica2.tutor.listeners.TutorialTriggerWatcher": "pybazaar.tutor.listeners.tutorial_trigger_watcher:TutorialTriggerWatcher",
     # SocketIOClient
     "basilica2.socketchat.WebsocketChatClient": "pybazaar.socketchat.websocket_chat_client:WebsocketChatClient",
 }

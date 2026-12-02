@@ -75,7 +75,10 @@ class MessageEvent(Event):
 
     def parts(self) -> list[str]:
         """Split on ``|||``: one prompt can hold several messages sent one after another."""
-        return self.text.split(PROMPT_PART_DELIMITER)
+        parts = self.text.split(PROMPT_PART_DELIMITER)
+        while len(parts) > 1 and parts[-1] == "":  # Java's String.split drops trailing empties
+            parts.pop()
+        return parts
 
     def clone_message(self, new_text: str) -> "MessageEvent":
         e = copy.copy(self)
@@ -221,3 +224,27 @@ class FileEvent(Event):
         self.filename = filename
         self.event_type = event_type
         self.text = text
+
+
+class StepDoneEvent(Event):
+    """A plan step (or something run by one, like a tutorial dialogue) has finished."""
+
+    name = "DONE_PROMPTING_EVENT"
+
+    def __init__(self, sender, step_name: Optional[str]):
+        super().__init__(sender)
+        self.step_name = step_name
+
+    def __str__(self) -> str:
+        return f'<doneprompting name="{self.step_name}"/>'
+
+
+class PromptEvent(Event):
+    """A prompt some behaviour is about to deliver; ``from_`` names who (e.g. ``"INTRODUCTION"``)."""
+
+    name = "PROMPT_EVENT"
+
+    def __init__(self, sender, text: str, from_: str):
+        super().__init__(sender)
+        self.text = text
+        self.from_ = from_
