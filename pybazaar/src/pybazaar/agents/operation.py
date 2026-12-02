@@ -7,6 +7,11 @@ Headless only (the Swing UIs are not ported).
 Command line, compatible with ``launch_agent_docker.sh``::
 
     python agent.py -room jeopardy01 -launch [-condition "a b"] [-out logs] [-x0 -y0]
+                    [--plan-status ask|resume|restart]
+
+If the agent's plan status file is left over from an earlier run, ``--plan-status ask``
+(the default) shows the Java agent's "Keep going from last time?" dialog (in the
+terminal if there's no display). With neither (e.g. under Docker) it keeps going.
 
 ``operation.properties`` keys used:
 
@@ -61,6 +66,13 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     ap.add_argument("-y", dest="y", default="0")
     ap.add_argument("--runtime", dest="runtime", help="agent runtime directory (default: current directory)")
     ap.add_argument("--log-level", dest="log_level", default="INFO")
+    ap.add_argument(
+        "--plan-status",
+        dest="plan_status",
+        choices=("ask", "resume", "restart"),
+        default="ask",
+        help="if a plan status file from an earlier run exists: ask (in a dialog), resume it, or restart the plan",
+    )
     return ap.parse_args(argv)
 
 
@@ -132,6 +144,7 @@ async def _run(args: argparse.Namespace) -> None:
     if not args.launch:
         log.info("no -launch flag given; launching anyway (the Python port is headless)")
     sysprops.set_property(sysprops.HANDSFREE, "true")
+    sysprops.set_property(sysprops.PLAN_STATUS, args.plan_status)
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

@@ -8,18 +8,23 @@ step is finished. A :class:`StepDoneEvent` (e.g. the end of a tutorial
 dialogue) also finishes the current step.
 
 Finished stages and steps are appended to ``planstatus/<agent>.planstatus.txt``.
-If that file exists at startup, they are skipped, so a restarted agent resumes
-where it left off (Java does the same in hands-free mode). Delete the file to
-start over.
+If that file lists any at startup, the agent shows Java's dialog, "There's already
+a plan status file - Keep going from last time?" (Yes / No / Cancel). "No" deletes
+the file and starts the plan over; Yes or Cancel skips the listed stages and steps.
+Without a display it asks in the terminal instead, and with neither (e.g. under
+Docker) it keeps going without asking, as Java does in hands-free mode.
+``--plan-status resume|restart`` answers the question in advance.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import sys
 from typing import Optional
 
 from ....core.registry import register, resolve
+from ....util import sysprops
 from ....util.timer import Timer
 from ...events import LaunchEvent, StepDoneEvent
 from ...priority import PrioritySource
@@ -84,12 +89,41 @@ class PlanExecutor(BasilicaAdapter):
         if self.current_plan is None:
             self.log.error("no plan loaded from %s", filename)
             return
+        if os.path.exists(self.plan_status_filename) and self._should_restart():
+            try:
+                os.remove(self.plan_status_filename)
+                self.log.info("starting the plan over (deleted %s)", self.plan_status_filename)
+            except OSError as e:
+                self.log.error("can't delete plan status file %s (%s)", self.plan_status_filename, e)
         if not os.path.exists(self.plan_status_filename):
             try:
                 open(self.plan_status_filename, "a").close()
             except OSError as e:
                 self.log.error("can't create plan status file %s (%s)", self.plan_status_filename, e)
         self._read_plan_status_file()
+
+    def _should_restart(self) -> bool:
+        """Whether to discard the existing plan status file (Java: "Keep going from last time?")."""
+        try:
+            with open(self.plan_status_filename, encoding="utf-8") as f:
+                done = [ln.strip() for ln in f if ln.strip()]
+        except OSError:
+            return False
+        if not done:
+            return False  # nothing to resume, so nothing to ask
+        mode = (sysprops.get_property(sysprops.PLAN_STATUS, "ask") or "ask").lower()
+        if mode in ("resume", "restart"):
+            return mode == "restart"
+        shown = ", ".join(done[:8]) + (", ..." if len(done) > 8 else "")
+        details = f"{self.plan_status_filename}\nFinished stages/steps that would be skipped: {shown}"
+        if _has_display():
+            try:
+                return ask_keep_going_dialog(details) is False  # only "No" starts over; Cancel keeps going, as in Java
+            except Exception as e:  # no usable Tk (e.g. a Python built without it)
+                self.log.warning("couldn't show the plan status dialog (%s)", e)
+        if sys.stdin and sys.stdin.isatty():
+            return ask_keep_going_terminal(details) is False
+        return False  # no one to ask (Docker, tests): keep going, like Java's hands-free mode
 
     def _read_plan_status_file(self) -> None:
         try:
@@ -187,3 +221,53 @@ class PlanExecutor(BasilicaAdapter):
     def get_status(self) -> str:
         p = self.current_plan
         return f"{p.name} > {p.current_stage.name if p.current_stage else None} > {p.get_current_step()}"
+
+
+KEEP_GOING_QUESTION = "There's already a plan status file - Keep going from last time?"
+
+
+def _has_display() -> bool:
+    if sys.platform in ("darwin", "win32"):
+        return True
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+# Run in its own process: once Tk is loaded, macOS treats the process as a GUI app,
+# and since the agent never runs Tk's event loop, its window lingers with a beach ball.
+_DIALOG_SCRIPT = """
+import sys, tkinter
+from tkinter import messagebox
+root = tkinter.Tk()
+root.withdraw()
+root.attributes("-topmost", True)  # don't open behind the terminal
+root.lift()
+root.focus_force()
+answer = messagebox.askyesnocancel("Select an Option", sys.argv[1], detail=sys.argv[2], parent=root)
+root.destroy()
+print({True: "yes", False: "no", None: "cancel"}[answer])
+"""
+
+
+def ask_keep_going_dialog(details: str) -> Optional[bool]:
+    """Java's ``JOptionPane.showConfirmDialog``: Yes -> True, No -> False, Cancel/closed -> None."""
+    import subprocess
+
+    proc = subprocess.run(
+        [sys.executable, "-c", _DIALOG_SCRIPT, KEEP_GOING_QUESTION, details],
+        capture_output=True,
+        text=True,
+    )
+    answer = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ""
+    if proc.returncode != 0 or answer not in ("yes", "no", "cancel"):
+        raise RuntimeError((proc.stderr.strip().splitlines() or [f"exit code {proc.returncode}"])[-1])
+    return {"yes": True, "no": False, "cancel": None}[answer]
+
+
+def ask_keep_going_terminal(details: str) -> Optional[bool]:
+    """The same question in the terminal, for when there's no display (e.g. over SSH)."""
+    try:
+        answer = input(f"\n{details}\n{KEEP_GOING_QUESTION} [Y/n] ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print(file=sys.stderr)
+        return None
+    return False if answer.startswith("n") else True

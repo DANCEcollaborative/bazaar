@@ -104,9 +104,14 @@ Method names are snake_case versions of the Java ones (`addProposal` →
   tutor reply (e.g. a lone "what?", which matches TuTalk's built-in
   `_dont_know_` concept) keeps the tutor waiting for an answer. Java stopped
   listening there, so the question was stuck.
-* Plans resume after a restart: finished steps and stages are appended to
-  `planstatus/<agent name>_<room>.planstatus.txt`, and a relaunch in the same
-  room skips them, as Java does in hands-free mode. Delete the file to start over.
+* Plans can resume after a restart: finished steps and stages are appended to
+  `planstatus/<agent name>_<room>.planstatus.txt`. When a relaunch in the same
+  room finds that file, it shows the same dialog as Java: "There's already a plan
+  status file - Keep going from last time?" "No" starts the plan over; Yes or
+  Cancel skips the steps listed. Without a display (e.g. over SSH) it asks in
+  the terminal; with neither (e.g. under Docker) it keeps going without asking,
+  as Java does in hands-free mode. `--plan-status resume` or
+  `--plan-status restart` answers the question in advance.
 * A plan step whose type has no ported step handler is skipped with a warning.
   Java waited at such a step until its timeout, or forever without one.
   Not ported yet: `dialogue`, `listen`, `gated`, `process` and the rarer step

@@ -17,6 +17,8 @@ _props: dict[str, str] = {}
 CONDITION = "basilica2.agents.condition"
 ROOM_NAME = "basilica2.agents.room_name"
 HANDSFREE = "basilica2.handsfree"
+# Python only: what to do with an existing plan status file -- "ask" (default), "resume" or "restart".
+PLAN_STATUS = "pybazaar.plan_status"
 
 
 def get_property(key: str, default: Optional[str] = None) -> Optional[str]:

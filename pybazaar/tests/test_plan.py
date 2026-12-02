@@ -180,3 +180,131 @@ def StateMemoryName(agent) -> str:
     from pybazaar.agents.components.state_memory import StateMemory
 
     return StateMemory.get_shared_state(agent).get_student_name("alice")
+
+
+def _executor_with_status(tmp_path, monkeypatch, status_lines):
+    """A PlanExecutor on a tiny plan, with a leftover plan status file."""
+    from pybazaar.agents.listeners.plan.executor import PlanExecutor
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "planstatus").mkdir()
+    (tmp_path / "plan.xml").write_text(PLAN)
+    (tmp_path / "planstatus" / "Bot_r.planstatus.txt").write_text("".join(f"{s}\n" for s in status_lines))
+
+    class A:
+        name, username = "Bot_r", "Bot"
+
+    (tmp_path / "properties").mkdir()
+    (tmp_path / "properties" / "PlanExecutor.properties").write_text("planexecutor.plan_file=plan.xml\n")
+    return lambda: PlanExecutor(A())
+
+
+class _Tty:
+    def __init__(self, tty):
+        self.tty = tty
+
+    def isatty(self):
+        return self.tty
+
+
+EX = "pybazaar.agents.listeners.plan.executor"
+
+
+@pytest.mark.parametrize(
+    "mode, display, tty, answer, resumed",
+    [
+        ("ask", True, False, False, False),  # dialog "No" starts over, like Java's NO_OPTION
+        ("ask", True, False, True, True),  # dialog "Yes" keeps going
+        ("ask", True, False, None, True),  # dialog "Cancel" (or closed) keeps going, as in Java
+        ("ask", False, True, False, False),  # no display: same question in the terminal
+        ("ask", False, False, "unasked", True),  # neither (Docker): keep going without asking
+        ("restart", True, True, "unasked", False),
+        ("resume", True, True, "unasked", True),
+    ],
+)
+def test_plan_status_resume_prompt(tmp_path, monkeypatch, mode, display, tty, answer, resumed):
+    asked: list[tuple[str, str]] = []
+
+    def fake(kind):
+        def ask(details):
+            asked.append((kind, details))
+            return answer
+
+        return ask
+
+    sysprops.clear()
+    sysprops.set_property(sysprops.PLAN_STATUS, mode)
+    monkeypatch.setattr(sys, "stdin", _Tty(tty))
+    monkeypatch.setattr(f"{EX}._has_display", lambda: display)
+    monkeypatch.setattr(f"{EX}.ask_keep_going_dialog", fake("dialog"))
+    monkeypatch.setattr(f"{EX}.ask_keep_going_terminal", fake("terminal"))
+    make = _executor_with_status(tmp_path, monkeypatch, ["S1", "SHOW_IMAGE"])
+    ex = make()
+    if answer == "unasked":
+        assert not asked
+    else:
+        assert [k for k, _ in asked] == ["dialog" if display else "terminal"]
+        assert "S1, SHOW_IMAGE" in asked[0][1]
+    assert ("one" not in ex.current_plan.stages) == resumed
+    status = tmp_path / "planstatus" / "Bot_r.planstatus.txt"
+    assert status.exists() and (status.read_text() != "") == resumed
+    sysprops.clear()
+
+
+def test_plan_status_dialog_failure_falls_back(tmp_path, monkeypatch):
+    """If Tk can't open a window, ask in the terminal instead."""
+
+    def broken(details):
+        raise RuntimeError("no Tk")
+
+    sysprops.clear()
+    monkeypatch.setattr(sys, "stdin", _Tty(True))
+    monkeypatch.setattr(f"{EX}._has_display", lambda: True)
+    monkeypatch.setattr(f"{EX}.ask_keep_going_dialog", broken)
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+    ex = _executor_with_status(tmp_path, monkeypatch, ["S1"])()
+    assert "one" in ex.current_plan.stages  # restarted
+
+
+def test_plan_status_empty_file_doesnt_ask(tmp_path, monkeypatch):
+    def never(details):
+        pytest.fail("asked about an empty status file")
+
+    sysprops.clear()
+    monkeypatch.setattr(f"{EX}._has_display", lambda: True)
+    monkeypatch.setattr(f"{EX}.ask_keep_going_dialog", never)
+    monkeypatch.setattr(f"{EX}.ask_keep_going_terminal", never)
+    _executor_with_status(tmp_path, monkeypatch, [])()
+
+
+@pytest.mark.parametrize("out, code, expected", [("yes\n", 0, True), ("no\n", 0, False), ("cancel\n", 0, None)])
+def test_dialog_answer_parsing(monkeypatch, out, code, expected):
+    import subprocess
+
+    from pybazaar.agents.listeners.plan import executor
+
+    seen = {}
+
+    def fake_run(args, **kw):
+        seen["args"] = args
+        return subprocess.CompletedProcess(args, code, out, "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert executor.ask_keep_going_dialog("details") is expected
+    assert seen["args"][0] == sys.executable and seen["args"][-2:] == [executor.KEEP_GOING_QUESTION, "details"]
+
+
+def test_dialog_failure_raises(monkeypatch):
+    import subprocess
+
+    from pybazaar.agents.listeners.plan import executor
+
+    monkeypatch.setattr(subprocess, "run", lambda args, **kw: subprocess.CompletedProcess(args, 1, "", "TclError: no display"))
+    with pytest.raises(RuntimeError, match="no display"):
+        executor.ask_keep_going_dialog("details")
+
+
+def test_dialog_script_compiles():
+    from pybazaar.agents.listeners.plan import executor
+
+    compile(executor._DIALOG_SCRIPT, "<dialog>", "exec")
