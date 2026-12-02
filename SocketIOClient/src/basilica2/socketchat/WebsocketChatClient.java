@@ -5,7 +5,10 @@ import io.socket.IOCallback;
 import io.socket.SocketIO;
 import io.socket.SocketIOException;
  */
-import io.socket.client.*;
+// Explicit imports (not io.socket.client.*): JDK 25+ adds java.lang.IO, which
+// makes an on-demand import of io.socket.client.IO ambiguous.
+import io.socket.client.IO;
+import io.socket.client.Socket;
 import io.socket.emitter.Emitter;
 
 import java.net.URI; 
