@@ -46,6 +46,11 @@ _BUILTIN: dict[str, str] = {
     "basilica2.agents.listeners.plan.DoNothingStepHandler": "pybazaar.agents.listeners.plan.handlers:DoNothingStepHandler",
     # TutorAgent listeners
     "basilica2.tutor.listeners.TutorialTriggerWatcher": "pybazaar.tutor.listeners.tutorial_trigger_watcher:TutorialTriggerWatcher",
+    # SocialAgent listeners
+    "basilica2.social.listeners.ActivityTracker": "pybazaar.social.listeners.activity_tracker:ActivityTracker",
+    "basilica2.social.listeners.StrategyScoreComputer": "pybazaar.social.listeners.strategy_score_computer:StrategyScoreComputer",
+    "basilica2.social.listeners.RuleBasedTriggerComputer": "pybazaar.social.listeners.rule_based_trigger_computer:RuleBasedTriggerComputer",
+    "basilica2.social.listeners.SocialController": "pybazaar.social.listeners.social_controller:SocialController",
     # SocketIOClient
     "basilica2.socketchat.WebsocketChatClient": "pybazaar.socketchat.websocket_chat_client:WebsocketChatClient",
 }

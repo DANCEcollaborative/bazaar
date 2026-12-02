@@ -5,15 +5,15 @@ A Python 3 port of the Bazaar / Basilica2 agent framework (`BasilicaCore`,
 `agent.xml` and `properties/*.properties` files as the Java agents, so an
 agent's `runtime/` folder works with either implementation.
 
-Status: **Phase 3**: the core framework, the TuTalkSlim dialogue engine, the
-tutorial-dialogue behaviours, and macro-scripts (plans). Two agents run end to
-end over Socket.IO:
+Status: **Phase 4**: the core framework, the TuTalkSlim dialogue engine, the
+tutorial-dialogue behaviours, macro-scripts (plans), and the social behaviours.
+Two agents run end to end over Socket.IO:
 
 * [`../PyEchoAgent`](../PyEchoAgent), a minimal example;
 * [`../JeopardyBigWGUAgent`](../JeopardyBigWGUAgent): the whole plan (images,
   prompts, introductions, the game stage, the wrap-up and logout) and the
-  questions. Its social behaviours (Phase 4) are skipped with an error in
-  the log for now.
+  questions, and its social moves (a friendly reply to a smiley, nudging a
+  quiet student or group).
 
 ## Setup and tests
 
@@ -69,6 +69,8 @@ ignores that key).
 | `PresenceWatcher`, `IntroductionsHandler`, `PromptTable` | `agents.listeners.presence_watcher`, `agents.listeners.introductions_handler`, `agents.data.prompt_table` |
 | `plan.PlanExecutor`, `Plan`/`Stage`/`Step` | `agents.listeners.plan.executor`, `agents.listeners.plan.plan` |
 | `PromptStepHandler`, `GreetStepHandler`, `WhiteboardStepHandler`, `ChatLogHandler`, `LogoutStepHandler` | `agents.listeners.plan.handlers` |
+| `basilica2.social.listeners.ActivityTracker`, `StrategyScoreComputer`, `RuleBasedTriggerComputer`, `SocialController` | `social.listeners.*` |
+| `basilica2.social.events`, `StrategyScores`, `TurnCounts` | `social.events`, `social.data` |
 
 Method names are snake_case versions of the Java ones (`addProposal` →
 `add_proposal`). Handlers may be `async def`.
@@ -85,7 +87,8 @@ Method names are snake_case versions of the Java ones (`addProposal` →
 
 * Classes named in config that aren't ported yet are **skipped with an error
   log** rather than crashing (Java does the same for missing listener classes).
-  For example, building the Jeopardy `agent.xml` today skips `WhiteboardActor`.
+  For example, the Jeopardy agent skips `QuestionsHandler`, `Register` and
+  `PromptActor`, which have no Java source in this repo either.
 * Each component still handles one event at a time, but all components share one
   thread, so there's no `synchronized`.
 * Within one incoming event, derived events (`add_preprocessed_event`) are
@@ -121,5 +124,16 @@ Method names are snake_case versions of the Java ones (`addProposal` →
 * Output pacing is the same as Java: at most one proposal is published every
   2 s (`OutputCoordinator.DEFAULT_DELAY`, which tests lower), and a prompt
   holds back other output for about its reading time.
+* Social behaviours: before the agent has said anything, its social-turn
+  ratio is 0/0, so `RuleBasedTriggerComputer` doesn't trigger (as in Java).
+  `SocialController` appends each move to
+  `behaviors/tutor/<agent>.tutorbehaviors.txt` only if that folder exists; Java
+  logged an error on every move when it didn't. `social_condition` and
+  `participation_condition` are also read from `SocialController.properties`
+  (Java read them only from system properties; the defaults are the same).
+  `ActivityTracker`'s 3-minute pulse and dormant-group threshold can be set in
+  an optional `ActivityTracker.properties` (`activity_prompt_pulse` in minutes,
+  `group_activity_min_threshold`). `ModelBasedTriggerComputer` and
+  `SocialStepHandler` aren't ported.
 * Not ported yet: PSI/multimodal output to PSI, bot-message history listeners,
   `ImageEvent` (camera frames are ignored), XML-format logs (plain-text logs go to `runtime/logs/`).
