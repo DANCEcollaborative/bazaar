@@ -22,7 +22,6 @@ dependency-reduced-pom.xml
 buildNumber.properties
 .mvn/timing.properties
 .DS_Store
-.gitignore
 logs/
 *planstatus.txt
 *tutorbehaviors.txt
@@ -30,8 +29,6 @@ logs/
 .metadata/
 wekafiles/
 .settings/
-.java-version
-.gitattributes
 *agent.jar
 chat_logs/
 ChatHistory.json
@@ -51,3 +48,10 @@ Genesis-Plugins/junit/plugins/wrappers/fileParsing/2_CSVParserTest.html
 Genesis-Plugins/junit/plugins/wrappers/fileParsing/package-summary.html
 Genesis-Plugins/junit/plugins/wrappers/package-summary.html
 LightSide/plugins/genesis.jar
+
+# Python (pybazaar and Python agents)
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
