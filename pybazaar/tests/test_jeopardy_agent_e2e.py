@@ -45,7 +45,7 @@ def jeopardy_runtime(tmp_path, monkeypatch):
     runtime.mkdir()
     for name in ("agent.xml",):
         shutil.copy(JEOPARDY / name, runtime / name)
-    for name in ("properties", "dialogues", "dictionaries", "listeners"):
+    for name in ("properties", "dialogues", "dictionaries"):
         shutil.copytree(JEOPARDY / name, runtime / name)
     monkeypatch.chdir(runtime)
     monkeypatch.syspath_prepend(str(runtime))
@@ -112,7 +112,7 @@ async def test_jeopardy_question_round_trip(jeopardy_runtime):
 def test_unanswerable_turn_does_not_stall_dialogue(jeopardy_runtime):
     """A lone "what?" matches TuTalk's built-in _dont_know_ concept, which the scenario has no
     reply for. The actor must keep waiting for an answer (Java stopped listening for good)."""
-    from listeners.jeopardy import JeopardyTutorActor
+    from pybazaar.tutor.listeners.jeopardy import JeopardyTutorActor
     from pybazaar.tutor.events import MoveOnEvent, StudentTurnsEvent
 
     class Source:

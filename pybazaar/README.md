@@ -28,8 +28,11 @@ python3 -m venv .venv
 ## Run the echo agent
 
 ```bash
-pybazaar/.venv/bin/python PyEchoAgent/runtime/agent.py -room echo01 -launch
+pybazaar/.venv/bin/python -m pybazaar --runtime PyEchoAgent/runtime -room echo01 -launch
 ```
+
+(From inside an agent's runtime folder, `--runtime` can be left out; with the
+venv active, `pybazaar` is the same as `python -m pybazaar`.)
 
 It accepts the same flags `launch_agent_docker.sh` passes to the Java jars
 (`-room -condition -launch -out -x -y`). Set the server in
@@ -40,26 +43,27 @@ server without Docker, run `python pybazaar/tests/mock_lobby.py 8300` and point
 ## Run the Jeopardy agent
 
 ```bash
-pybazaar/.venv/bin/python JeopardyBigWGUAgent/runtime/agent.py -room jeopardybigwgu01 -launch
+pybazaar/.venv/bin/python -m pybazaar --runtime JeopardyBigWGUAgent/runtime -room jeopardybigwgu01 -launch
 ```
 
-It uses the jar's own `agent.xml`, `properties/`, `dialogues/` and
-`dictionaries/`. The Python behaviours are in `runtime/listeners/jeopardy.py`,
-loaded through `operation.python_modules` in `operation.properties` (Java
-ignores that key).
+It uses the jar's own `agent.xml`, `properties/`, `plans/`, `dialogues/` and
+`dictionaries/`, and has no Python code of its own: every class in its
+`operation.properties` is a shared pybazaar class. `JeopardyTutorActor` and
+`JeopardyTutorTurnWatcher` are the shared `TutorActor` and `TutorTurnWatcher`
+with Jeopardy's defaults (see [Writing an agent](#writing-an-agent)).
 
 ## Run an agent from the Docker lobby
 
 The lobby starts agents with `bazaar_server/bazaar_server_lobby/bazaar/launch_agent_docker.sh`.
-If the agent's folder under `bazaar_server_lobby/agents/` has an `agent.py`,
-the script runs the Python agent instead of the jar, with the same flags.
-`agents/jeopardybigwguagent/` has one. To make another ported agent run in
-Python, copy its `runtime/agent.py` (and any `runtime/listeners/*.py`) into its
-`agents/<name>agent/` folder and add `operation.python_modules` if it has its
-own Python listeners.
+If the agent's `properties/operation.properties` (under
+`bazaar_server_lobby/agents/<name>agent/`) has `operation.implementation=python`,
+the script runs `python -m pybazaar` in that folder instead of the jar, with
+the same flags. `agents/jeopardybigwguagent/` has it. Java ignores the key, so
+the same folder still works with the jar. (A folder with an `agent.py` script,
+the older way, also runs in Python, through that script.)
 
 * `BAZAAR_AGENT_IMPL=java` (in the `bazaar` container's environment) runs the
-  jars even where there is an `agent.py`; `=python` requires Python.
+  jars even for Python agents; `=python` runs every agent in Python.
 * The images (`Dockerfile`, `Dockerfile.local`) have a virtualenv at
   `/opt/pybazaar-venv` with pybazaar's dependency (python-socketio). The
   docker-compose files mount `pybazaar/` read-only at `/usr/bazaar/pybazaar`,
@@ -87,6 +91,8 @@ own Python listeners.
 | `MessageAnnotator` (`dictionaries/**/*.txt`) | `agents.listeners.message_annotator` |
 | TuTalkSlim `edu.cmu.cs.lti.tutalk.script` / `.slim` | `tutalk.script` / `tutalk.slim` |
 | `basilica2.tutor.events`, `TutorialTriggerWatcher` | `tutor.events`, `tutor.listeners.tutorial_trigger_watcher` |
+| `basilica2.tutor.listeners.TutorActor`, `TutorTurnWatcher` | `tutor.listeners.tutor_actor`, `tutor.listeners.tutor_turn_watcher` |
+| `basilica2.myagent.listeners.JeopardyTutorActor`, `JeopardyTutorTurnWatcher` | `tutor.listeners.jeopardy` (the shared classes with Jeopardy's defaults) |
 | dialogue config (`dialogues-example.xml`) | `tutor.dialogs.load_dialogs` |
 | `PresenceWatcher`, `IntroductionsHandler`, `PromptTable` | `agents.listeners.presence_watcher`, `agents.listeners.introductions_handler`, `agents.data.prompt_table` |
 | `plan.PlanExecutor`, `Plan`/`Stage`/`Step` | `agents.listeners.plan.executor`, `agents.listeners.plan.plan` |
@@ -101,11 +107,71 @@ Method names are snake_case versions of the Java ones (`addProposal` →
 
 ## Writing an agent
 
-1. Copy `PyEchoAgent/runtime`.
-2. Put behaviours in `listeners/*.py`, each class decorated with
-   `@register("<the class name used in operation.properties>")`.
-3. List the modules in `operation.python_modules` and the classes in
-   `operation.preprocessors` / `operation.listeners`.
+Most agents need no Python code. An agent folder holds:
+
+| File | What it sets |
+|---|---|
+| `agent.xml` | the agent's name (`<agent name="...">`) and its components (copy one from another agent; usually only the name changes) |
+| `properties/operation.properties` | the preprocessors and listeners to use, by class name; the room, the conditions; `operation.implementation=python` for Docker |
+| `properties/<ClassName>.properties` | settings for each listener or actor (file name = the class's short name) |
+| `properties/WebsocketChatClient.properties` | the chat server |
+| `plans/` | the plan (`plan.xml`) and its prompts (`*_prompts.xml`), for `PlanExecutor` |
+| `dialogues/` | tutorial dialogues: the list (`dialogues-example.xml`) and the TuTalk scenarios, for `TutorActor` |
+| `dictionaries/` | word lists for `MessageAnnotator` |
+
+For example, a tutoring agent with no code of its own
+(`tests/test_shared_tutor.py` runs one):
+
+```properties
+operation.agentdefinition=agent.xml
+operation.conditions=tutorial_trigger
+operation.envlistener=client
+operation.implementation=python
+operation.preprocessors=basilica2.agents.listeners.PresenceWatcher,\
+    basilica2.agents.listeners.MessageAnnotator,\
+    basilica2.tutor.listeners.TutorialTriggerWatcher,\
+    basilica2.tutor.listeners.TutorTurnWatcher
+operation.listeners=basilica2.tutor.listeners.TutorActor,\
+    basilica2.agents.listeners.plan.PlanExecutor
+```
+
+Every class in the [Java → Python map](#java--python-map) can be named this
+way, by its Java name. Run `python -c "from pybazaar.core.registry import
+registered_names; print(*registered_names(), sep='\n')"` for the full list.
+
+The tutor classes have settings for behaviour that Java put in per-agent
+copies, so an agent can choose it in `TutorActor.properties` /
+`TutorTurnWatcher.properties` instead of needing its own class:
+
+| Property | Generic default | `Jeopardy*` default | Meaning |
+|---|---|---|---|
+| `answerOnce` | false | true | each dialogue can be accepted only once; asking again gets `alreadyanswered` |
+| `alreadyanswered` | "Oops! This question has already been answered…" | same | |
+| `tutorMessagePriority` | 0.75 | 0.5 | priority of the tutor's turns |
+| `giveUpOnNoMatch` | true | false | after (number of students + 2) unmatched answers, carry on as if unanticipated |
+| `requestpokeprompt` | "I am waiting for your response to start…" | "You can do it!" | |
+| `responsepokeprompt` | "Can you rephrase your response?" | "...?" | |
+| `tutorResponseTimeout` (watcher) | 60 | 30 | seconds of silence before moving on |
+| `burstSeconds` (watcher) | 5 | 5 | student turns are gathered for this long before the tutor evaluates them |
+| `episodeLog` (watcher) | `behaviors/episodes/{agent}.episodes.txt` | same | empty turns it off |
+
+The Java ones (`timeout1`, `timeout2`, `start_anyways`, `dialogue_config_file`,
+`dialogue_folder`, `goaheadprompt`, `dontknowprompt`, `moveonprompt`,
+`tutorTimeout`, `interruptForNewDialogues`) work as in Java.
+
+### Agents with their own behaviours
+
+When an agent needs a behaviour that isn't shared (see `PyEchoAgent`):
+
+1. Put it in `runtime/listeners/<module>.py`, each class decorated with
+   `@register("<the class name used in operation.properties>")`. Subclassing a
+   shared class and changing its `DEFAULTS` is often enough
+   (`tutor/listeners/jeopardy.py` does this).
+2. Add `operation.python_modules=listeners.<module>` to `operation.properties`
+   and name the classes in `operation.preprocessors` / `operation.listeners`.
+
+If the behaviour would be useful to other agents, put it in pybazaar instead
+and add its Java name to `_BUILTIN` in `core/registry.py`.
 
 ## Differences from Java to know about
 
@@ -127,7 +193,7 @@ Method names are snake_case versions of the Java ones (`addProposal` →
   their parent, `<initiation>` text that isn't a concept label is said
   literally (untrimmed), and a `<response>` with no `say` gives an empty
   feedback turn.
-* Deliberate fix: in `JeopardyTutorActor`, a student turn that produces no
+* Deliberate fix: in `TutorActor` (and so `JeopardyTutorActor`), a student turn that produces no
   tutor reply (e.g. a lone "what?", which matches TuTalk's built-in
   `_dont_know_` concept) keeps the tutor waiting for an answer. Java stopped
   listening there, so the question was stuck.

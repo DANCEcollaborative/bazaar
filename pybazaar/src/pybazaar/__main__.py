@@ -1,4 +1,6 @@
-"""``python -m pybazaar --runtime <agent runtime dir> -room <room> -launch``"""
+"""``python -m pybazaar [-room ROOM -launch ...]``: run the agent whose runtime folder is the
+current directory (or ``--runtime DIR``). Same as the ``pybazaar`` command; see
+:mod:`pybazaar.agents.operation` for the options."""
 
 from .agents.operation import main
 

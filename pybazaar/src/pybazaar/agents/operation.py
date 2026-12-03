@@ -4,10 +4,17 @@ A runtime directory holds ``agent.xml``, ``properties/operation.properties``
 and the other files Java agents use; the same files drive the Python port.
 Headless only (the Swing UIs are not ported).
 
-Command line, compatible with ``launch_agent_docker.sh``::
+An agent needs no Python code of its own: its folder holds ``agent.xml`` (the
+agent's name and components), ``properties/`` (``operation.properties`` selects
+the preprocessors and listeners; the other files configure them) and its plans,
+prompts and dialogues. Run it from that folder (or pass ``--runtime DIR``)::
 
-    python agent.py -room jeopardy01 -launch [-condition "a b"] [-out logs] [-x0 -y0]
-                    [--plan-status ask|resume|restart]
+    python -m pybazaar -room jeopardy01 -launch [-condition "a b"] [-out logs] [-x0 -y0]
+                       [--plan-status ask|resume|restart] [--runtime DIR]
+
+(``pybazaar`` is the same command once the package is installed.) The options
+are compatible with ``launch_agent_docker.sh``, which picks Python for agents
+whose ``operation.properties`` has ``operation.implementation=python``.
 
 If the agent's plan status file is left over from an earlier run, ``--plan-status ask``
 (the default) shows the Java agent's "Keep going from last time?" dialog (in the
@@ -21,8 +28,11 @@ terminal if there's no display). With neither (e.g. under Docker) it keeps going
 * ``operation.room`` -- default room when ``-room`` is absent
 * ``operation.conditions`` -- if set, these conditions are always used (as
   ``NewAgentRunner`` does); otherwise ``-condition`` is used
-* ``operation.python_modules`` (Python only) -- modules to import before
-  building the agent, so agent-specific classes can ``@register`` themselves
+* ``operation.implementation`` (Python only) -- ``python`` makes the Docker
+  launch script run this port instead of the agent's jar
+* ``operation.python_modules`` (Python only) -- optional: modules of the
+  agent's own (e.g. ``listeners.mine`` for ``runtime/listeners/mine.py``) to
+  import before building the agent, so classes it defines can ``@register``
 """
 
 from __future__ import annotations
@@ -183,3 +193,7 @@ def main(argv: Optional[Sequence[str]] = None, runtime_dir: Optional[str] = None
     setup_logging(f"{agent_name}_{args.room or 'ROOM'}", args.outdir or "logs", getattr(logging, args.log_level.upper(), logging.INFO))
     sysprops.load_system_properties("system.properties")
     asyncio.run(_run(args))
+
+
+if __name__ == "__main__":
+    main()

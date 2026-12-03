@@ -5,8 +5,8 @@ e.g. ``basilica2.agents.components.InputCoordinator``. To keep those files
 unchanged (and usable by both implementations), every Python class that can be
 named in them registers under its Java name::
 
-    @register("basilica2.myagent.listeners.JeopardyTutorActor")
-    class JeopardyTutorActor(BasilicaAdapter): ...
+    @register("basilica2.myagent.listeners.MyActor")
+    class MyActor(BasilicaAdapter): ...
 
 Framework classes are listed in ``_BUILTIN`` and imported lazily on first use.
 A plain Python path (``package.module.Class`` or ``package.module:Class``) also
@@ -46,6 +46,11 @@ _BUILTIN: dict[str, str] = {
     "basilica2.agents.listeners.plan.DoNothingStepHandler": "pybazaar.agents.listeners.plan.handlers:DoNothingStepHandler",
     # TutorAgent listeners
     "basilica2.tutor.listeners.TutorialTriggerWatcher": "pybazaar.tutor.listeners.tutorial_trigger_watcher:TutorialTriggerWatcher",
+    "basilica2.tutor.listeners.TutorTurnWatcher": "pybazaar.tutor.listeners.tutor_turn_watcher:TutorTurnWatcher",
+    "basilica2.tutor.listeners.TutorActor": "pybazaar.tutor.listeners.tutor_actor:TutorActor",
+    # JeopardyBigWGUAgent's variants of the tutor classes (preset property defaults)
+    "basilica2.myagent.listeners.JeopardyTutorTurnWatcher": "pybazaar.tutor.listeners.jeopardy:JeopardyTutorTurnWatcher",
+    "basilica2.myagent.listeners.JeopardyTutorActor": "pybazaar.tutor.listeners.jeopardy:JeopardyTutorActor",
     # SocialAgent listeners
     "basilica2.social.listeners.ActivityTracker": "pybazaar.social.listeners.activity_tracker:ActivityTracker",
     "basilica2.social.listeners.StrategyScoreComputer": "pybazaar.social.listeners.strategy_score_computer:StrategyScoreComputer",
