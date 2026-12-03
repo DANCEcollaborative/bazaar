@@ -33,6 +33,7 @@ services:
     volumes:
      - shared:/mysql-files
      - ./agents:/usr/bazaar/agents 
+     - ../../pybazaar:/usr/bazaar/pybazaar:ro
     platform: linux/amd64
     networks:
      - bazaar-net

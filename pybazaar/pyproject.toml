@@ -9,7 +9,10 @@ description = "Python 3 port of the Bazaar/Basilica2 collaborative-learning agen
 requires-python = ">=3.10"
 dependencies = [
     # The lobby runs Socket.IO 3.x (with allowEIO3); python-socketio 5.x speaks that protocol.
-    "python-socketio[asyncio_client]>=5.11,<6",
+    "python-socketio[asyncio-client]>=5.11,<6",
+    # The asyncio client's transport. Listed explicitly because older pip (e.g. Ubuntu
+    # 22.04's) doesn't normalise extra names and would skip it.
+    "aiohttp>=3.9",
 ]
 
 [project.optional-dependencies]

@@ -5,9 +5,10 @@ A Python 3 port of the Bazaar / Basilica2 agent framework (`BasilicaCore`,
 `agent.xml` and `properties/*.properties` files as the Java agents, so an
 agent's `runtime/` folder works with either implementation.
 
-Status: **Phase 4**: the core framework, the TuTalkSlim dialogue engine, the
-tutorial-dialogue behaviours, macro-scripts (plans), and the social behaviours.
-Two agents run end to end over Socket.IO:
+Status: **Phase 5**: the core framework, the TuTalkSlim dialogue engine, the
+tutorial-dialogue behaviours, macro-scripts (plans), the social behaviours, the
+accountable-talk actors, and launching from the Docker lobby. Two agents run
+end to end over Socket.IO:
 
 * [`../PyEchoAgent`](../PyEchoAgent), a minimal example;
 * [`../JeopardyBigWGUAgent`](../JeopardyBigWGUAgent): the whole plan (images,
@@ -47,6 +48,27 @@ It uses the jar's own `agent.xml`, `properties/`, `dialogues/` and
 loaded through `operation.python_modules` in `operation.properties` (Java
 ignores that key).
 
+## Run an agent from the Docker lobby
+
+The lobby starts agents with `bazaar_server/bazaar_server_lobby/bazaar/launch_agent_docker.sh`.
+If the agent's folder under `bazaar_server_lobby/agents/` has an `agent.py`,
+the script runs the Python agent instead of the jar, with the same flags.
+`agents/jeopardybigwguagent/` has one. To make another ported agent run in
+Python, copy its `runtime/agent.py` (and any `runtime/listeners/*.py`) into its
+`agents/<name>agent/` folder and add `operation.python_modules` if it has its
+own Python listeners.
+
+* `BAZAAR_AGENT_IMPL=java` (in the `bazaar` container's environment) runs the
+  jars even where there is an `agent.py`; `=python` requires Python.
+* The images (`Dockerfile`, `Dockerfile.local`) have a virtualenv at
+  `/opt/pybazaar-venv` with pybazaar's dependency (python-socketio). The
+  docker-compose files mount `pybazaar/` read-only at `/usr/bazaar/pybazaar`,
+  so changes to pybazaar don't need an image rebuild; changes to its
+  dependencies (`pyproject.toml`) need the same change in the Dockerfiles.
+* Rebuild the `bazaar` image once to get the virtualenv
+  (`docker compose -f docker-compose-dev-apple-m1.yml up -d --build bazaar`).
+* The agent writes its log to `agents/<name>agent/logs/`, as the jar does.
+
 ## Java → Python map
 
 | Java | Python |
@@ -71,6 +93,8 @@ ignores that key).
 | `PromptStepHandler`, `GreetStepHandler`, `WhiteboardStepHandler`, `ChatLogHandler`, `LogoutStepHandler` | `agents.listeners.plan.handlers` |
 | `basilica2.social.listeners.ActivityTracker`, `StrategyScoreComputer`, `RuleBasedTriggerComputer`, `SocialController` | `social.listeners.*` |
 | `basilica2.social.events`, `StrategyScores`, `TurnCounts` | `social.events`, `social.data` |
+| `basilica2.accountable.listeners.AbstractAccountableActor`, `RevoiceActor`, `SayMoreActor`, `AgreeDisagreeActor`, `AskForExplanationActor` | `accountable.listeners.abstract_accountable_actor`, `accountable.listeners.actors` |
+| `dadamson.words.SynonymSentenceMatcher` (+ JWI WordNet) | `accountable.sentence_matcher`, `accountable.wordnet` |
 
 Method names are snake_case versions of the Java ones (`addProposal` →
 `add_proposal`). Handlers may be `async def`.
@@ -135,5 +159,20 @@ Method names are snake_case versions of the Java ones (`addProposal` →
   an optional `ActivityTracker.properties` (`activity_prompt_pulse` in minutes,
   `group_activity_min_threshold`). `ModelBasedTriggerComputer` and
   `SocialStepHandler` aren't ported.
+* Accountable talk: each actor only makes its move when its `condition_flag`
+  (`revoice`, `say_more`, `agree`, `explain_other`) is one of the agent's
+  conditions; otherwise it only annotates candidate messages. As in Java,
+  creating one shrinks the shared `RollingWindow` to the last 5 seconds,
+  which affects every listener that counts recent events. The rolling window
+  runs on the agent clock (`util.timer.current_time_millis`), so it speeds up
+  with `set_time_scale` like the timers do; Java used the system clock.
+  The sentence matcher reproduces Java's results exactly (checked against
+  the Java code on about 4,400 recorded calls, `tests/test_sentence_matcher.py`),
+  including its Snowball stemmer and WordNet lookups, which are read
+  directly from the agent's `dict/` folder (no extra packages). As in Java,
+  `use_wordnet=false` turns off all synonym lookups, not just WordNet.
+  Not ported: `AgreementActor`, `RevoicingActor`, `PressForReasoningActor`,
+  `AskForRestateActor`, `MissingTopicReactor`, `RevoicableWatcher` and the
+  listen step handlers.
 * Not ported yet: PSI/multimodal output to PSI, bot-message history listeners,
   `ImageEvent` (camera frames are ignored), XML-format logs (plain-text logs go to `runtime/logs/`).

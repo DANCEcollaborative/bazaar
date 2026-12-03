@@ -51,6 +51,11 @@ _BUILTIN: dict[str, str] = {
     "basilica2.social.listeners.StrategyScoreComputer": "pybazaar.social.listeners.strategy_score_computer:StrategyScoreComputer",
     "basilica2.social.listeners.RuleBasedTriggerComputer": "pybazaar.social.listeners.rule_based_trigger_computer:RuleBasedTriggerComputer",
     "basilica2.social.listeners.SocialController": "pybazaar.social.listeners.social_controller:SocialController",
+    # AccountableTalkAgent listeners
+    "basilica2.accountable.listeners.RevoiceActor": "pybazaar.accountable.listeners.actors:RevoiceActor",
+    "basilica2.accountable.listeners.SayMoreActor": "pybazaar.accountable.listeners.actors:SayMoreActor",
+    "basilica2.accountable.listeners.AgreeDisagreeActor": "pybazaar.accountable.listeners.actors:AgreeDisagreeActor",
+    "basilica2.accountable.listeners.AskForExplanationActor": "pybazaar.accountable.listeners.actors:AskForExplanationActor",
     # SocketIOClient
     "basilica2.socketchat.WebsocketChatClient": "pybazaar.socketchat.websocket_chat_client:WebsocketChatClient",
 }

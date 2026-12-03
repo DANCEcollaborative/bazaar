@@ -32,6 +32,7 @@ services:
     volumes:
      - shared:/mysql-files
      - ./agents:/usr/bazaar/agents 
+     - ../../pybazaar:/usr/bazaar/pybazaar:ro
      - ./lobby/html_pages:/usr/bazaar/lobby/html_pages
      - ./bazaar:/usr/bazaar/bazaar
     networks:
