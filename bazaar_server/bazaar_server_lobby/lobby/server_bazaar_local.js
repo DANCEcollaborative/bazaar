@@ -28,7 +28,9 @@ const containerName = "eventhubcheckpoints";
 
 const consumer_key = "BazaarLTI";
 const consumer_secret = "BLTI";
-const localPort = 80;
+// Same port as the server lobbies (server_lobby_https*.js), so agents use one socket_url
+// (http://127.0.0.1:443) both locally and on the server.
+const localPort = 443;
 const localHost = '0.0.0.0';
 // const localURL = "/bazaar";
 const localURL = "";

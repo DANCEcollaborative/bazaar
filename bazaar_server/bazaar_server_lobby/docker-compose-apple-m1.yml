@@ -28,6 +28,10 @@ services:
        context: ./
        dockerfile: Dockerfile
     container_name: bazaar_lobby
+    environment:
+      # Where pybazaar agents in this container reach the lobby. The lobby runs in this
+      # container and listens on 443 in every image, so this is the same everywhere.
+      BAZAAR_SOCKET_URL: "http://127.0.0.1:443"
     depends_on:
      - nodechat
     ports:

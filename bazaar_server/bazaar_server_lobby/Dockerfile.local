@@ -26,7 +26,8 @@ COPY . ./
 
 RUN cd lobby && npm install && cd ..
 
-EXPOSE 80
+# The lobby listens on 443 (plain http), as in the server image; haproxy forwards to it.
+EXPOSE 443
 
 # ENV DEBUG=*
 ENV DEBUG=socket.io*

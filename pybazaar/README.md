@@ -29,41 +29,112 @@ This runs pybazaar's own tests (`pybazaar/tests/`) and each agent's
 (`PyEchoAgent/tests/`, `JeopardyBigWGUAgent/tests/`, listed in `testpaths` in
 `pyproject.toml`). One agent's tests alone: `.venv/bin/python -m pytest ../JeopardyBigWGUAgent/tests`.
 
-## Run the echo agent
+## Run an agent locally
+
+There are three ways, depending on where the lobby runs. All of them use the
+same agent folder and the same `socket_url=http://127.0.0.1:443`
+(see [One `socket_url` for every machine](#one-socket_url-for-every-machine)).
+Commands are run from the Pazaar folder unless noted.
+
+### 1. Inside the local Docker stack (closest to the server)
+
+Start the stack:
 
 ```bash
-pybazaar/.venv/bin/python -m pybazaar --runtime PyEchoAgent/runtime -room echo01 -launch
+cd bazaar_server/bazaar_server_lobby
+docker compose -f docker-compose-dev-apple-m1.yml up -d
 ```
 
-(From inside an agent's runtime folder, `--runtime` can be left out; with the
-venv active, `pybazaar` is the same as `python -m pybazaar`.)
+* Agents start as they always have: the lobby runs `launch_agent_docker.sh`
+  when a room opens. The script runs the Python version for agent folders whose
+  `operation.properties` has `operation.implementation=python`, and the jar
+  otherwise (see [How the Docker lobby starts agents](#how-the-docker-lobby-starts-agents)).
+* Agent folders are in `bazaar_server_lobby/agents/<name>agent/` and are
+  mounted into the container, as is pybazaar's code, so edits to properties,
+  plans, `listeners/*.py` or pybazaar take effect at the agent's next launch.
+  Only changes to `Dockerfile.local`, the lobby's `.js` files or
+  `ha-proxy/haproxy.cfg` need a rebuild (`up -d --build bazaar front`).
 
-It accepts the same flags `launch_agent_docker.sh` passes to the Java jars
-(`-room -condition -launch -out -x -y`). Set the server in
-`PyEchoAgent/runtime/properties/WebsocketChatClient.properties`. For a local
-server without Docker, run `python pybazaar/tests/mock_lobby.py 8300` and point
-`socket_url` at `http://127.0.0.1:8300`.
+To start an agent by hand without going through the lobby:
 
-## Run the Jeopardy agent
+```bash
+docker exec -d -w /usr/bazaar/bazaar bazaar bash ./launch_agent_docker.sh jeopardybigwgu 01 ""
+```
+
+The arguments are the folder name without `agent`, the room number and the
+conditions; this starts the agent in room `jeopardybigwgu01`. Its log goes to
+`agents/jeopardybigwguagent/logs/`.
+
+### 2. On your Mac, connected to the local Docker lobby
+
+Handy for debugging: the agent runs in your terminal or IDE. With the Docker
+stack running (and pybazaar set up as in [Setup and tests](#setup-and-tests)):
 
 ```bash
 pybazaar/.venv/bin/python -m pybazaar --runtime JeopardyBigWGUAgent/runtime -room jeopardybigwgu01 -launch
 ```
 
-It uses the jar's own `agent.xml`, `properties/`, `plans/`, `dialogues/` and
-`dictionaries/`. Its only Python code is its versions of two shared classes,
-in its own folder, just as its Java versions are in its `src/`:
+* `http://127.0.0.1:443` works here too, because haproxy also accepts plain
+  http on host port 443.
+* From inside an agent's runtime folder, `--runtime` can be left out. With the
+  venv active, `pybazaar` is the same as `python -m pybazaar`.
+* It accepts the same flags `launch_agent_docker.sh` passes to the Java jars
+  (`-room -condition -launch -out -x -y`).
+* If a plan status file is left from an earlier run, it shows the "Keep going
+  from last time?" dialog; `--plan-status resume` or `--plan-status restart`
+  answers it in advance.
+* Logs go to the agent's `runtime/logs/`.
 
-* `runtime/listeners/JeopardyTutorActor.py`: `JeopardyTutorActor`, the
-  shared `TutorActor` with Jeopardy's defaults (settings in
-  `runtime/properties/JeopardyTutorActor.properties`);
-* `runtime/listeners/JeopardyTutorTurnWatcher.py`: `JeopardyTutorTurnWatcher`,
-  the shared `TutorTurnWatcher` with a 30 s response timeout (settings, if
-  any, in `runtime/properties/JeopardyTutorTurnWatcher.properties`).
+### 3. Without Docker (mock lobby)
 
-Its tests are in `JeopardyBigWGUAgent/tests/`.
+Start the stand-in chat server in one terminal:
 
-## Run an agent from the Docker lobby
+```bash
+pybazaar/.venv/bin/python pybazaar/tests/mock_lobby.py 8300
+```
+
+Then point the agent at it with the environment variable, so its properties
+file needn't change:
+
+```bash
+BAZAAR_SOCKET_URL=http://127.0.0.1:8300 pybazaar/.venv/bin/python -m pybazaar --runtime PyEchoAgent/runtime -room echo01 -launch
+```
+
+The mock lobby only supports the basics (joining, chat, images), so it's for
+quick checks rather than full sessions. `BAZAAR_SOCKET_URL` only affects
+Python agents; Java agents read only their properties file.
+
+### What a runnable agent folder needs
+
+| File | Purpose |
+|---|---|
+| `agent.xml` | the agent's name and components |
+| `properties/operation.properties` | which preprocessors and listeners to use; `operation.implementation=python` for Docker |
+| `properties/<ClassName>.properties` | settings for each listener or actor |
+| `properties/WebsocketChatClient.properties` | the two-line `socket_url` / `socket_suburl` file |
+| `plans/`, `dialogues/`, `dictionaries/` | as the agent needs them |
+| `listeners/<ClassName>.py` | only for classes of the agent's own, e.g. `JeopardyTutorActor.py` |
+
+See [Writing an agent](#writing-an-agent) for details.
+
+## The example agents
+
+* `PyEchoAgent` is a minimal agent: it greets students and repeats what they
+  say. Its two classes are in `runtime/listeners/PresenceGreeter.py` and
+  `runtime/listeners/EchoActor.py`. Its tests are in `PyEchoAgent/tests/`.
+* `JeopardyBigWGUAgent` runs the full Jeopardy activity with the jar's own
+  `agent.xml`, `properties/`, `plans/`, `dialogues/` and `dictionaries/`. Its
+  only Python code is its versions of two shared classes, kept in its own
+  folder just as its Java versions are in its `src/`:
+  * `runtime/listeners/JeopardyTutorActor.py`: the shared `TutorActor` with
+    Jeopardy's defaults (settings in `runtime/properties/JeopardyTutorActor.properties`);
+  * `runtime/listeners/JeopardyTutorTurnWatcher.py`: the shared
+    `TutorTurnWatcher` with a 30 s response timeout (settings, if any, in
+    `runtime/properties/JeopardyTutorTurnWatcher.properties`).
+
+  Its tests are in `JeopardyBigWGUAgent/tests/`.
+
+## How the Docker lobby starts agents
 
 The lobby starts agents with `bazaar_server/bazaar_server_lobby/bazaar/launch_agent_docker.sh`.
 If the agent's `properties/operation.properties` (under
@@ -80,9 +151,29 @@ the older way, also runs in Python, through that script.)
   docker-compose files mount `pybazaar/` read-only at `/usr/bazaar/pybazaar`,
   so changes to pybazaar don't need an image rebuild; changes to its
   dependencies (`pyproject.toml`) need the same change in the Dockerfiles.
-* Rebuild the `bazaar` image once to get the virtualenv
-  (`docker compose -f docker-compose-dev-apple-m1.yml up -d --build bazaar`).
+* Rebuild the images once to get the virtualenv and the lobby on port 443
+  (`docker compose -f docker-compose-dev-apple-m1.yml up -d --build bazaar front`).
 * The agent writes its log to `agents/<name>agent/logs/`, as the jar does.
+
+### One `socket_url` for every machine
+
+Agents started by the lobby run in the `bazaar` container, next to the lobby,
+and every lobby (`server_lobby_https*.js` on the servers, `server_bazaar_local.js`
+locally) listens on port 443 (plain http) inside that container. So one value
+works everywhere, for Java and Python agents alike:
+
+```properties
+socket_url=http://127.0.0.1:443
+socket_suburl=/bazsocket/socket.io
+```
+
+Locally, haproxy also accepts plain http on host port 443 and forwards it to
+the lobby, so an agent run on the Mac outside Docker can use the same value.
+
+pybazaar agents also honour the `BAZAAR_SOCKET_URL` environment variable,
+which the docker-compose files set for the `bazaar` container
+(`http://127.0.0.1:443`). If set, it replaces `socket_url`, so the
+connection for every Python agent can be changed in one place.
 
 ## Java → Python map
 
