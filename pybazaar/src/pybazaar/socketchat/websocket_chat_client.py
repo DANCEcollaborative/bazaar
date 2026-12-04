@@ -8,12 +8,18 @@ The lobby server runs Socket.IO 3.x with ``allowEIO3``; python-socketio 5.x
 speaks that protocol. Properties (``WebsocketChatClient.properties``):
 ``socket_url`` (default ``http://localhost:8000``) and ``socket_suburl``
 (the Socket.IO path, e.g. ``/bazsocket/socket.io``).
+
+If the environment variable ``BAZAAR_SOCKET_URL`` is set (and not empty), it
+is used instead of ``socket_url``. The docker-compose files set it for the
+``bazaar`` container, so agents' properties files don't need a different
+``socket_url`` for each machine. (Java agents read only ``socket_url``.)
 """
 
 from __future__ import annotations
 
 import html
 import logging
+import os
 from typing import Any, Optional
 
 import socketio
@@ -36,6 +42,7 @@ from ..core.component import Component
 from ..core.event import Event
 from ..core.registry import register
 
+SOCKET_URL_ENV = "BAZAAR_SOCKET_URL"
 MULTIMODAL_DELIM = ";%;"
 WITHIN_MODE_DELIM = ":::"
 SEND_FILE_PREFIX = "sendfile-"
@@ -48,7 +55,7 @@ class WebsocketChatClient(Component):
 
     def __init__(self, agent, name, properties_file=None):
         super().__init__(agent, name, properties_file)
-        self.socket_url = self.properties.get("socket_url", "http://localhost:8000")
+        self.socket_url = os.environ.get(SOCKET_URL_ENV, "").strip() or self.properties.get("socket_url", "http://localhost:8000")
         self.socket_path = self.properties.get("socket_suburl") or "socket.io"
         self.agent_username = agent.username
         self.room_name = "ROOM"

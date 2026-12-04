@@ -226,3 +226,22 @@ def test_state_students_and_copy():
     assert "k" not in s.more()
     s.add_student("group")  # not a student
     assert s.get_student_count() == 1
+
+
+# --- chat client ------------------------------------------------------------------
+def test_socket_url_from_environment_overrides_properties(tmp_path, monkeypatch):
+    """BAZAAR_SOCKET_URL (set by the docker-compose files) wins over socket_url."""
+    from pybazaar.socketchat.websocket_chat_client import WebsocketChatClient
+
+    class FakeAgent:
+        name, username = "test_room", "Bot"
+
+    (tmp_path / "properties").mkdir()
+    (tmp_path / "properties" / "WebsocketChatClient.properties").write_text("socket_url=http://example.org:1234\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("BAZAAR_SOCKET_URL", raising=False)
+    assert WebsocketChatClient(FakeAgent(), "client", "WebsocketChatClient.properties").socket_url == "http://example.org:1234"
+    monkeypatch.setenv("BAZAAR_SOCKET_URL", "  ")  # blank: ignored
+    assert WebsocketChatClient(FakeAgent(), "client", "WebsocketChatClient.properties").socket_url == "http://example.org:1234"
+    monkeypatch.setenv("BAZAAR_SOCKET_URL", "http://127.0.0.1:443")
+    assert WebsocketChatClient(FakeAgent(), "client", "WebsocketChatClient.properties").socket_url == "http://127.0.0.1:443"

@@ -84,6 +84,26 @@ the older way, also runs in Python, through that script.)
   (`docker compose -f docker-compose-dev-apple-m1.yml up -d --build bazaar`).
 * The agent writes its log to `agents/<name>agent/logs/`, as the jar does.
 
+### One `socket_url` for every machine
+
+Agents started by the lobby run in the `bazaar` container, next to the lobby,
+and every lobby (`server_lobby_https*.js` on the servers, `server_bazaar_local.js`
+locally) listens on port 443 (plain http) inside that container. So one value
+works everywhere, for Java and Python agents alike:
+
+```properties
+socket_url=http://127.0.0.1:443
+socket_suburl=/bazsocket/socket.io
+```
+
+Locally, haproxy also accepts plain http on host port 443 and forwards it to
+the lobby, so an agent run on the Mac outside Docker can use the same value.
+
+pybazaar agents also honour the `BAZAAR_SOCKET_URL` environment variable,
+which the docker-compose files set for the `bazaar` container
+(`http://127.0.0.1:443`). If set, it replaces `socket_url`, so the
+connection for every Python agent can be changed in one place.
+
 ## Java → Python map
 
 | Java | Python |
