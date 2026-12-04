@@ -1,30 +1,51 @@
-"""Python versions of the JeopardyBigWGUAgent behaviours (``basilica2.myagent.listeners``).
+"""``basilica2.tutor.listeners.TutorActor``: runs TuTalk tutorial dialogues.
 
-* :class:`JeopardyTutorTurnWatcher` gathers student messages into 5-second
-  bursts for the tutor and fires a :class:`MoveOnEvent` if students stay quiet.
-* :class:`JeopardyTutorActor` offers a question when it's chosen (a
-  :class:`DoTutoringEvent` from ``TutorialTriggerWatcher``), waits for "yes"
-  (the ``<accept annotation>``), then runs the question's TuTalk scenario.
+When a dialogue is chosen (a :class:`DoTutoringEvent`, e.g. from
+``TutorialTriggerWatcher`` or a plan step), the actor offers it, waits for the
+offer's accept annotation (e.g. "yes"), then runs the dialogue's TuTalk
+scenario turn by turn with the help of :class:`TutorTurnWatcher`.
 
-Both follow the Java classes closely, including timeouts and texts read from
-``properties/JeopardyTutorActor.properties``.
+Properties (``properties/<ClassName>.properties``; Java's names, all optional):
+
+* ``dialogue_config_file`` -- the list of dialogues and their offers
+* ``dialogue_folder`` -- folder of the TuTalk scenario files
+* ``timeout1`` / ``timeout2`` -- seconds before poking after an offer, then
+  before giving up (or going ahead, with ``start_anyways=true``)
+* ``start_anyways`` -- start a dialogue even if nobody accepts the offer
+* ``requestpokeprompt``, ``goaheadprompt``, ``responsepokeprompt``,
+  ``dontknowprompt``, ``moveonprompt`` -- the tutor's stock texts
+* ``tutorTimeout`` -- seconds a tutor turn may wait for the floor
+* ``interruptForNewDialogues`` -- whether a new dialogue may cut off a running one
+* ``tutorial_condition`` -- the condition name for tutorials
+
+Python-only properties, so behaviours that Java put in agent-specific
+subclasses can be switched on for any agent:
+
+* ``tutorMessagePriority`` -- priority of tutor turns (0.75; Jeopardy 0.5)
+* ``answerOnce`` -- each dialogue can be accepted only once; asking again
+  gets ``alreadyanswered`` (false; Jeopardy true)
+* ``alreadyanswered`` -- the text for a dialogue that was already done
+* ``giveUpOnNoMatch`` -- after numUsers+2 unmatched answers, carry on as if
+  the answer were unanticipated (true; Jeopardy false)
+
+Subclasses can change the defaults by overriding :attr:`DEFAULTS`.
 """
 
 from __future__ import annotations
 
 import os
-import time
 from typing import Optional
 
-from pybazaar.agents.events import MessageEvent, PresenceEvent, PromptEvent
-from pybazaar.agents.listeners.adapter import BasilicaAdapter
-from pybazaar.agents.priority import BlacklistSource, PriorityEvent
-from pybazaar.core.event import Event
-from pybazaar.core.registry import register
-from pybazaar.tutalk import FuzzyTurnEvaluator, TuTalkAutomata, load_scenario
-from pybazaar.tutalk.script import UNANTICIPATED
-from pybazaar.tutor.dialogs import Dialog, load_dialogs
-from pybazaar.tutor.events import (
+from ...agents.events import MessageEvent, PresenceEvent, PromptEvent
+from ...agents.listeners.adapter import BasilicaAdapter
+from ...agents.priority import BlacklistSource, PriorityEvent
+from ...core.event import Event
+from ...core.registry import register
+from ...tutalk import FuzzyTurnEvaluator, TuTalkAutomata, load_scenario
+from ...tutalk.script import UNANTICIPATED
+from ...util.timer import Timer
+from ..dialogs import Dialog, load_dialogs
+from ..events import (
     DoneTutoringEvent,
     DoTutoringEvent,
     MoveOnEvent,
@@ -32,107 +53,12 @@ from pybazaar.tutor.events import (
     TutoringStartedEvent,
     TutorTurnsEvent,
 )
-from pybazaar.util.timer import Timer
 
 PART_DELIMITER = "|||"
 
 
-@register("basilica2.myagent.listeners.JeopardyTutorTurnWatcher")
-class JeopardyTutorTurnWatcher(BasilicaAdapter):
-    """Packages student input into bursts and manages the response timeout during a dialogue."""
-
-    preprocessor_event_classes = (MessageEvent, TutoringStartedEvent, TutorTurnsEvent, DoneTutoringEvent)
-
-    tick_size = 0.1
-    burst_ticks = 50  # 5-second bursts
-    turn_response_timeout = 30
-
-    def __init__(self, agent, *args, **kwargs):
-        super().__init__(agent, *args, **kwargs)
-        self.student_turns: list[str] = []
-        self.contributors: list[str] = []
-        self.annotations: list[str] = []
-        self.is_coordinating = False
-        self.tick_count = 0
-        self.current_concept: Optional[str] = None
-        self.response_timer: Optional[Timer] = None
-        self.source = None
-        self._ticker: Optional[Timer] = None
-        self._episode_log_warned = False
-
-    # Java starts its tick timer in the constructor; here it starts with the first event,
-    # when the event loop is certainly running (ticks only matter once a dialogue starts).
-    def _ensure_ticking(self) -> None:
-        if self._ticker is None:
-            self._ticker = Timer(self.tick_size, self._on_tick).start()
-
-    def _on_tick(self, _timer_id=None):
-        self._ticker = Timer(self.tick_size, self._on_tick).start()
-        return self.tick()
-
-    def tick(self):
-        if not self.is_coordinating:
-            return None
-        if self.tick_count >= self.burst_ticks:
-            self.tick_count = 0
-            if self.student_turns and self.source is not None:
-                ste = StudentTurnsEvent(self.source, self.student_turns, self.contributors, self.annotations)
-                self.student_turns, self.contributors = [], []
-                return self.source.push_event(ste)
-        else:
-            self.tick_count += 1
-        return None
-
-    def update_episode_log(self, dialog, entry: str, annotations: str) -> None:
-        path = os.path.join("behaviors", "episodes", f"{self.agent.name}.episodes.txt")
-        try:
-            with open(path, "a", encoding="utf-8") as f:
-                f.write(f"{int(time.time() * 1000)}\t{self.agent.name}\t{dialog}\t{entry}\t{annotations}\n")
-        except OSError as e:
-            if not self._episode_log_warned:
-                self.log.warning("Error while updating episode log (%s); not logging episodes", e)
-                self._episode_log_warned = True
-
-    def _clear(self) -> None:
-        self.student_turns.clear()
-        self.contributors.clear()
-        self.annotations.clear()
-
-    def preprocess_event(self, source, e: Event) -> None:
-        self.source = source
-        self._ensure_ticking()
-        if isinstance(e, TutoringStartedEvent):
-            self.is_coordinating = True
-            self.tick_count = 0
-            self.current_concept = e.scenario
-            self._clear()
-        elif isinstance(e, TutorTurnsEvent):
-            self.tick_count = 0
-            self._clear()
-            if self.response_timer is not None:
-                self.response_timer.stop_and_quit()
-            self.response_timer = Timer(self.turn_response_timeout, self, "RESPONSE_TIMEOUT").start()
-        elif isinstance(e, DoneTutoringEvent):
-            self.is_coordinating = False
-            self.current_concept = None
-            if self.response_timer is not None:
-                self.response_timer.stop_and_quit()
-        elif isinstance(e, MessageEvent):
-            if self.is_coordinating:
-                self.update_episode_log(self.current_concept, f"{e.from_user}\t{e.text}", "ST_TBA")
-                self.student_turns.append(e.text)
-                self.contributors.append(e.from_user)
-                self.annotations.extend(e.all_annotations())
-
-    def timed_out(self, timer_id: str) -> None:
-        self.log.info("timed out: %s", timer_id)
-        if self.source is not None:
-            self.source.queue_new_event(MoveOnEvent(self.source))
-        self.student_turns, self.contributors = [], []
-
-
-@register("basilica2.myagent.listeners.JeopardyTutorActor")
-class JeopardyTutorActor(BasilicaAdapter):
+@register("basilica2.tutor.listeners.TutorActor")
+class TutorActor(BasilicaAdapter):
     listener_event_classes = (
         MessageEvent,
         DoTutoringEvent,
@@ -143,27 +69,47 @@ class JeopardyTutorActor(BasilicaAdapter):
         PromptEvent,
     )
 
-    tutor_message_priority = 0.5
-    tutor_timeout = 45
-    interrupt_for_new_dialogues = False
+    # Property defaults (the generic Java TutorActor's).
+    DEFAULTS: dict[str, object] = {
+        "timeout1": 60,
+        "timeout2": 60,
+        "tutorTimeout": 45,
+        "requestpokeprompt": "I am waiting for your response to start. Please ask for help if you are stuck.",
+        "goaheadprompt": "Let's go ahead with this.",
+        "responsepokeprompt": "Can you rephrase your response?",
+        "dontknowprompt": "Anybody?",
+        "moveonprompt": "Okay, let's move on.",
+        "dialogue_config_file": "dialogues/dialogues-example.xml",
+        "dialogue_folder": "dialogs",
+        "start_anyways": False,
+        "interruptForNewDialogues": False,
+        "tutorial_condition": "tutorial",
+        "tutorMessagePriority": 0.75,
+        "answerOnce": False,
+        "alreadyanswered": "Oops! This question has already been answered. Please choose another question.",
+        "giveUpOnNoMatch": True,
+    }
 
     def __init__(self, agent, *args, **kwargs):
         super().__init__(agent, *args, **kwargs)
-        p = self.properties
-        self.introduction_cue_timeout = p.get_int("timeout1", 60)
-        self.introduction_cue_timeout2 = p.get_int("timeout2", 60)
-        self.request_poke_prompt_text = p.get("requestpokeprompt", "You can do it!")
-        self.goahead_prompt_text = p.get("goaheadprompt", "Let's go ahead with this.")
-        self.response_poke_prompt_text = p.get("responsepokeprompt", "...?")
-        self.dont_know_prompt_text = p.get("dontknowprompt", "Anybody?")
-        self.moving_on_text = p.get("moveonprompt", "Okay, let's move on.")
-        self.dialogue_config_file = p.get("dialogue_config_file", "dialogues/dialogues-example.xml")
-        self.dialogue_folder = p.get("dialogue_folder", "dialogs")
-        self.start_anyways = p.get("start_anyways", "false") == "true"
-        self.tutorial_condition = p.get("tutorial_condition", "tutorial")
-        self.already_answered_text = p.get(
-            "alreadyanswered", "Oops! This question has already been answered. Please choose another question."
-        )
+        p, d = self.properties, self.DEFAULTS
+        self.introduction_cue_timeout = p.get_int("timeout1", int(d["timeout1"]))
+        self.introduction_cue_timeout2 = p.get_int("timeout2", int(d["timeout2"]))
+        self.tutor_timeout = p.get_int("tutorTimeout", int(d["tutorTimeout"]))
+        self.request_poke_prompt_text = p.get("requestpokeprompt", d["requestpokeprompt"])
+        self.goahead_prompt_text = p.get("goaheadprompt", d["goaheadprompt"])
+        self.response_poke_prompt_text = p.get("responsepokeprompt", d["responsepokeprompt"])
+        self.dont_know_prompt_text = p.get("dontknowprompt", d["dontknowprompt"])
+        self.moving_on_text = p.get("moveonprompt", d["moveonprompt"])
+        self.dialogue_config_file = p.get("dialogue_config_file", d["dialogue_config_file"])
+        self.dialogue_folder = p.get("dialogue_folder", d["dialogue_folder"])
+        self.start_anyways = p.get("start_anyways", "true" if d["start_anyways"] else "false") == "true"
+        self.interrupt_for_new_dialogues = p.get_bool("interruptForNewDialogues", bool(d["interruptForNewDialogues"]))
+        self.tutorial_condition = p.get("tutorial_condition", d["tutorial_condition"])
+        self.tutor_message_priority = p.get_float("tutorMessagePriority", float(d["tutorMessagePriority"]))
+        self.answer_once = p.get_bool("answerOnce", bool(d["answerOnce"]))
+        self.already_answered_text = p.get("alreadyanswered", d["alreadyanswered"])
+        self.give_up_on_no_match = p.get_bool("giveUpOnNoMatch", bool(d["giveUpOnNoMatch"]))
 
         self.is_tutoring = False
         self.expecting_response = False
@@ -213,7 +159,7 @@ class JeopardyTutorActor(BasilicaAdapter):
         d = self.proposed_dialogs.get(dte.concept)
         if d is None:
             return
-        answered = self.is_answered.get(d.concept_name, False)
+        answered = self.answer_once and self.is_answered.get(d.concept_name, False)
         if self.is_tutoring:
             if not self.interrupt_for_new_dialogues:
                 self.log.warning("Won't start dialogue %s while current dialog is running - ask again later!", dte.concept)
@@ -290,6 +236,11 @@ class JeopardyTutorActor(BasilicaAdapter):
             if not self.null_expected:
                 # Expected a real answer and didn't get one. (Java's poke here is commented out.)
                 self.no_matching_response_count += 1
+                if self.give_up_on_no_match and self.no_matching_response_count > self.num_user + 2:
+                    # Give up and go on as if the answer were unanticipated.
+                    self.expecting_response = False
+                    self.no_matching_response_count = 0
+                    self.process_tutor_turns(self.current_automata.progress(concept))
             else:
                 self.expecting_response = False
                 self.no_matching_response_count = 0
@@ -376,7 +327,7 @@ class JeopardyTutorActor(BasilicaAdapter):
     def send_tutor_message(self, *prompts: Optional[str]) -> None:
         msg = MessageEvent(self.source, self.agent.username, self.join(*prompts), "TUTOR")
         self.source.push_proposal(
-            PriorityEvent("micro_local", self.source, msg, self.tutor_message_priority, self.priority_source, 45)
+            PriorityEvent("micro_local", self.source, msg, self.tutor_message_priority, self.priority_source, self.tutor_timeout)
         )
 
     @staticmethod

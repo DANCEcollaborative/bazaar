@@ -274,7 +274,7 @@ async def test_jeopardy_social_move(tmp_path, monkeypatch):
     runtime = tmp_path / "runtime"
     runtime.mkdir()
     shutil.copy(JEOPARDY / "agent.xml", runtime)
-    for name in ("properties", "dialogues", "dictionaries", "listeners", "plans"):
+    for name in ("properties", "dialogues", "dictionaries", "plans"):
         shutil.copytree(JEOPARDY / name, runtime / name)
     (runtime / "planstatus").mkdir()
     monkeypatch.chdir(runtime)
