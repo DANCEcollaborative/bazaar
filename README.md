@@ -10,10 +10,10 @@ Bazaar is a modular framework for designing multi-party collaborative agents tha
 
 - [Bazaar repository](https://github.com/DANCEcollaborative/bazaar)
 - [Bazaar project](https://hcii.cmu.edu/project/bazaar) - Link to faculty leader Carolyn Rosé with Teledia news, talks, and publications.
-- [Architecture Overview](https://github.com/DANCEcollaborative/bazaar/blob/main/doc/Bazaar%20Overview.pdf)
+- [Bazaar Overview](https://docs.google.com/document/d/13q-AF5x2vVDKZla40ubK30yityXWbc0O/edit?pli=1)
 - [Bazaar LLM Agent Documentation](https://github.com/DANCEcollaborative/bazaar/blob/main/doc/Bazaar%20LLM%20Agent%20Documentation.md)
 - Older links and publications:
-  - [Bazaar Overview](https://docs.google.com/document/d/13q-AF5x2vVDKZla40ubK30yityXWbc0O/edit?pli=1)
+  - [Architecture Overview](https://github.com/DANCEcollaborative/bazaar/blob/main/doc/Bazaar%20Overview.pdf)
   - [Bazaar Overview Slides](https://github.com/DANCEcollaborative/bazaar/blob/main/doc/BazaarOverviewSlides.pdf)
   - [Atlas of the Bazaar](https://github.com/DANCEcollaborative/bazaar/blob/main/doc/AtlasOfTheBazaar.pdf)
   - [Moodle Your Bazaar](https://github.com/DANCEcollaborative/bazaar/blob/main/doc/MoodleYourBazaar2014.pdf)
