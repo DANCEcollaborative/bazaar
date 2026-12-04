@@ -21,12 +21,12 @@ Properties (``properties/<ClassName>.properties``; Java's names, all optional):
 Python-only properties, so behaviours that Java put in agent-specific
 subclasses can be switched on for any agent:
 
-* ``tutorMessagePriority`` -- priority of tutor turns (0.75; Jeopardy 0.5)
+* ``tutorMessagePriority`` -- priority of tutor turns (default 0.75)
 * ``answerOnce`` -- each dialogue can be accepted only once; asking again
-  gets ``alreadyanswered`` (false; Jeopardy true)
+  gets ``alreadyanswered`` (default false)
 * ``alreadyanswered`` -- the text for a dialogue that was already done
 * ``giveUpOnNoMatch`` -- after numUsers+2 unmatched answers, carry on as if
-  the answer were unanticipated (true; Jeopardy false)
+  the answer were unanticipated (default true)
 
 Subclasses can change the defaults by overriding :attr:`DEFAULTS`.
 """

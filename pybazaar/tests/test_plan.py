@@ -15,7 +15,7 @@ import socketio
 from aiohttp import web
 
 sys.path.insert(0, str(Path(__file__).parent))
-from mock_lobby import make_server  # noqa: E402
+from mock_lobby import forget_agent_modules, make_server  # noqa: E402
 
 from pybazaar.agents.components.output_coordinator import OutputCoordinator  # noqa: E402
 from pybazaar.agents.data.prompt_table import PromptTable  # noqa: E402
@@ -111,13 +111,12 @@ async def test_jeopardy_plan_end_to_end(tmp_path, monkeypatch):
     runtime = tmp_path / "runtime"
     runtime.mkdir()
     shutil.copy(JEOPARDY / "agent.xml", runtime)
-    for name in ("properties", "dialogues", "dictionaries", "plans"):
+    for name in ("properties", "dialogues", "dictionaries", "plans", "listeners"):
         shutil.copytree(JEOPARDY / name, runtime / name)
     (runtime / "planstatus").mkdir()  # fresh: don't resume an earlier run
     monkeypatch.chdir(runtime)
     monkeypatch.syspath_prepend(str(runtime))
-    for mod in ("listeners", "listeners.jeopardy", "listeners.echo"):
-        sys.modules.pop(mod, None)
+    forget_agent_modules()
     sysprops.clear()
     RollingWindow.reset_shared()
     set_time_scale(SCALE)
@@ -172,8 +171,7 @@ async def test_jeopardy_plan_end_to_end(tmp_path, monkeypatch):
         set_time_scale(1)
         await op.shutdown()
         await runner.cleanup()
-        for mod in ("listeners", "listeners.jeopardy"):
-            sys.modules.pop(mod, None)
+        forget_agent_modules()
 
 
 def StateMemoryName(agent) -> str:

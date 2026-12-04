@@ -1,4 +1,4 @@
-"""Behaviours for the echo agent: a minimal example of writing a pybazaar agent."""
+"""Echo agent: tracks who is in the room and greets newcomers."""
 
 from __future__ import annotations
 
@@ -36,14 +36,3 @@ class PresenceGreeter(BasilicaAdapter):
             StateMemory.commit_shared_state(state, self.agent)
             greeting = MessageEvent(source, self.agent.username, f"Welcome, {event.username}! I'll repeat whatever you say.")
             source.add_proposal(PriorityEvent.make_self_blocking_source_event("Greeter", greeting, 0.75, 10, 2))
-
-
-@register("basilica2.pyechoagent.listeners.EchoActor")
-class EchoActor(BasilicaAdapter):
-    """Repeats each student message back to the room."""
-
-    listener_event_classes = (MessageEvent,)
-
-    def process_event(self, source, event: MessageEvent):
-        reply = MessageEvent(source, self.agent.username, f"{event.from_user} said: {event.text}")
-        source.add_event_proposal(reply, priority=0.5, timeout=10)

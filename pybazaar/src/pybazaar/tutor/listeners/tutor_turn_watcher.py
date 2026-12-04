@@ -7,7 +7,7 @@ while after the tutor's turn, a :class:`MoveOnEvent` lets the dialogue carry on.
 Properties (``properties/<ClassName>.properties``, all optional):
 
 * ``tutorResponseTimeout`` -- seconds of silence after a tutor turn before
-  moving on (Java's name; default 60, or 30 for ``JeopardyTutorTurnWatcher``)
+  moving on (Java's name; default 60)
 * ``burstSeconds`` -- (Python only) length of a burst of student turns
   (default 5, as Java's fixed 50 ticks of 0.1 s)
 * ``episodeLog`` -- (Python only) episode log path; ``{agent}`` is replaced by

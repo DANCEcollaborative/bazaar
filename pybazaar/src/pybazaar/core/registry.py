@@ -11,12 +11,22 @@ named in them registers under its Java name::
 Framework classes are listed in ``_BUILTIN`` and imported lazily on first use.
 A plain Python path (``package.module.Class`` or ``package.module:Class``) also
 works.
+
+An agent's own classes live in its runtime folder, in ``listeners/``, one
+class per file named exactly after the class: for a name like
+``basilica2.myagent.listeners.JeopardyTutorActor`` that isn't found otherwise,
+``listeners/JeopardyTutorActor.py`` is imported from the runtime folder (the
+current directory) and searched for the class. Its settings are in
+``properties/JeopardyTutorActor.properties``, as for every class. Modules that hold several classes can be listed in
+``operation.python_modules`` instead.
 """
 
 from __future__ import annotations
 
 import importlib
 import logging
+import os
+import sys
 from typing import Callable, Optional, TypeVar
 
 log = logging.getLogger(__name__)
@@ -48,9 +58,6 @@ _BUILTIN: dict[str, str] = {
     "basilica2.tutor.listeners.TutorialTriggerWatcher": "pybazaar.tutor.listeners.tutorial_trigger_watcher:TutorialTriggerWatcher",
     "basilica2.tutor.listeners.TutorTurnWatcher": "pybazaar.tutor.listeners.tutor_turn_watcher:TutorTurnWatcher",
     "basilica2.tutor.listeners.TutorActor": "pybazaar.tutor.listeners.tutor_actor:TutorActor",
-    # JeopardyBigWGUAgent's variants of the tutor classes (preset property defaults)
-    "basilica2.myagent.listeners.JeopardyTutorTurnWatcher": "pybazaar.tutor.listeners.jeopardy:JeopardyTutorTurnWatcher",
-    "basilica2.myagent.listeners.JeopardyTutorActor": "pybazaar.tutor.listeners.jeopardy:JeopardyTutorActor",
     # SocialAgent listeners
     "basilica2.social.listeners.ActivityTracker": "pybazaar.social.listeners.activity_tracker:ActivityTracker",
     "basilica2.social.listeners.StrategyScoreComputer": "pybazaar.social.listeners.strategy_score_computer:StrategyScoreComputer",
@@ -100,6 +107,24 @@ def _import_path(path: str) -> Optional[type]:
     return obj if isinstance(obj, type) else None
 
 
+AGENT_PACKAGE = "listeners"
+
+
+def _from_agent_folder(name: str) -> Optional[type]:
+    """Look for ``name``'s class in the agent's ``listeners/<ClassName>.py`` (see the module docstring)."""
+    short = name.replace(":", ".").rsplit(".", 1)[-1]
+    if not short or not os.path.isdir(AGENT_PACKAGE):
+        return None
+    cwd = os.getcwd()
+    if cwd not in sys.path:
+        sys.path.insert(0, cwd)
+    if not os.path.isfile(os.path.join(AGENT_PACKAGE, short + ".py")):
+        return None
+    module = importlib.import_module(f"{AGENT_PACKAGE}.{short}")
+    cls = _registry.get(name) or getattr(module, short, None)
+    return cls if isinstance(cls, type) else None
+
+
 def resolve(name: str) -> Optional[type]:
     """Find the class for ``name``; return ``None`` (after logging) if there is none."""
     name = name.strip()
@@ -113,11 +138,11 @@ def resolve(name: str) -> Optional[type]:
         if cls is not None:
             _registry[name] = cls
             return cls
-    cls = _import_path(name)
+    cls = _import_path(name) or _from_agent_folder(name)
     if cls is not None:
         _registry[name] = cls
         return cls
-    log.error("Couldn't find class %s (not ported to Python yet, or its module isn't imported)", name)
+    log.error("Couldn't find class %s (not ported to Python yet, and not in the agent's listeners/ folder)", name)
     return None
 
 

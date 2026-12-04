@@ -11,10 +11,33 @@ Run standalone: ``python tests/mock_lobby.py [port]`` (Socket.IO path ``/bazsock
 from __future__ import annotations
 
 import asyncio
+import socket
 import sys
 
 import socketio
 from aiohttp import web
+
+
+# --- helpers for agent tests (here and in each agent's tests/ folder) -----------------------
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+async def wait_for(pred, timeout=10.0):
+    deadline = asyncio.get_running_loop().time() + timeout
+    while not pred():
+        if asyncio.get_running_loop().time() > deadline:
+            raise AssertionError("timed out waiting for condition")
+        await asyncio.sleep(0.05)
+
+
+def forget_agent_modules() -> None:
+    """Every agent's own classes are in a package called ``listeners``; drop the cached
+    one so the next test's agent folder is imported afresh."""
+    for mod in [m for m in sys.modules if m == "listeners" or m.startswith("listeners.")]:
+        del sys.modules[mod]
 
 
 def make_server() -> tuple[socketio.AsyncServer, web.Application, dict]:

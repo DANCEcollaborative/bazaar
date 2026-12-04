@@ -25,6 +25,10 @@ python3 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
+This runs pybazaar's own tests (`pybazaar/tests/`) and each agent's
+(`PyEchoAgent/tests/`, `JeopardyBigWGUAgent/tests/`, listed in `testpaths` in
+`pyproject.toml`). One agent's tests alone: `.venv/bin/python -m pytest ../JeopardyBigWGUAgent/tests`.
+
 ## Run the echo agent
 
 ```bash
@@ -47,10 +51,17 @@ pybazaar/.venv/bin/python -m pybazaar --runtime JeopardyBigWGUAgent/runtime -roo
 ```
 
 It uses the jar's own `agent.xml`, `properties/`, `plans/`, `dialogues/` and
-`dictionaries/`, and has no Python code of its own: every class in its
-`operation.properties` is a shared pybazaar class. `JeopardyTutorActor` and
-`JeopardyTutorTurnWatcher` are the shared `TutorActor` and `TutorTurnWatcher`
-with Jeopardy's defaults (see [Writing an agent](#writing-an-agent)).
+`dictionaries/`. Its only Python code is its versions of two shared classes,
+in its own folder, just as its Java versions are in its `src/`:
+
+* `runtime/listeners/JeopardyTutorActor.py`: `JeopardyTutorActor`, the
+  shared `TutorActor` with Jeopardy's defaults (settings in
+  `runtime/properties/JeopardyTutorActor.properties`);
+* `runtime/listeners/JeopardyTutorTurnWatcher.py`: `JeopardyTutorTurnWatcher`,
+  the shared `TutorTurnWatcher` with a 30 s response timeout (settings, if
+  any, in `runtime/properties/JeopardyTutorTurnWatcher.properties`).
+
+Its tests are in `JeopardyBigWGUAgent/tests/`.
 
 ## Run an agent from the Docker lobby
 
@@ -92,7 +103,6 @@ the older way, also runs in Python, through that script.)
 | TuTalkSlim `edu.cmu.cs.lti.tutalk.script` / `.slim` | `tutalk.script` / `tutalk.slim` |
 | `basilica2.tutor.events`, `TutorialTriggerWatcher` | `tutor.events`, `tutor.listeners.tutorial_trigger_watcher` |
 | `basilica2.tutor.listeners.TutorActor`, `TutorTurnWatcher` | `tutor.listeners.tutor_actor`, `tutor.listeners.tutor_turn_watcher` |
-| `basilica2.myagent.listeners.JeopardyTutorActor`, `JeopardyTutorTurnWatcher` | `tutor.listeners.jeopardy` (the shared classes with Jeopardy's defaults) |
 | dialogue config (`dialogues-example.xml`) | `tutor.dialogs.load_dialogs` |
 | `PresenceWatcher`, `IntroductionsHandler`, `PromptTable` | `agents.listeners.presence_watcher`, `agents.listeners.introductions_handler`, `agents.data.prompt_table` |
 | `plan.PlanExecutor`, `Plan`/`Stage`/`Step` | `agents.listeners.plan.executor`, `agents.listeners.plan.plan` |
@@ -143,7 +153,7 @@ The tutor classes have settings for behaviour that Java put in per-agent
 copies, so an agent can choose it in `TutorActor.properties` /
 `TutorTurnWatcher.properties` instead of needing its own class:
 
-| Property | Generic default | `Jeopardy*` default | Meaning |
+| Property | Generic default | Jeopardy's | Meaning |
 |---|---|---|---|
 | `answerOnce` | false | true | each dialogue can be accepted only once; asking again gets `alreadyanswered` |
 | `alreadyanswered` | "Oops! This question has already been answered…" | same | |
@@ -161,16 +171,43 @@ The Java ones (`timeout1`, `timeout2`, `start_anyways`, `dialogue_config_file`,
 
 ### Agents with their own behaviours
 
-When an agent needs a behaviour that isn't shared (see `PyEchoAgent`):
+Everything that belongs to one agent stays in that agent's folder; pybazaar
+holds only shared code. When an agent needs its own version of a shared class,
+or a behaviour of its own:
 
-1. Put it in `runtime/listeners/<module>.py`, each class decorated with
-   `@register("<the class name used in operation.properties>")`. Subclassing a
-   shared class and changing its `DEFAULTS` is often enough
-   (`tutor/listeners/jeopardy.py` does this).
-2. Add `operation.python_modules=listeners.<module>` to `operation.properties`
-   and name the classes in `operation.preprocessors` / `operation.listeners`.
+1. Put each class in its own file in `runtime/listeners/`, named exactly
+   after the class: `JeopardyTutorActor` goes in `listeners/JeopardyTutorActor.py`.
+   Its settings file has the same name with `.properties`:
+   `properties/JeopardyTutorActor.properties`. The `listeners/` folder needs
+   an `__init__.py` (it can be empty).
+2. Name the class in `operation.properties` by any dotted name ending in the
+   class name, e.g. `basilica2.myagent.listeners.JeopardyTutorActor` (the Java
+   name, so the same file works for the jar). pybazaar looks for it in the
+   agent's `listeners/` folder; nothing else needs configuring.
+3. To change a shared class, subclass it and change its `DEFAULTS` or override
+   methods. For example, `listeners/JeopardyTutorActor.py`:
 
-If the behaviour would be useful to other agents, put it in pybazaar instead
+   ```python
+   from pybazaar.tutor.listeners.tutor_actor import TutorActor
+
+   class JeopardyTutorActor(TutorActor):
+       DEFAULTS = {**TutorActor.DEFAULTS, "answerOnce": True, "tutorMessagePriority": 0.5}
+   ```
+
+4. Put the agent's tests in `<Agent>/tests/` and add that folder to `testpaths`
+   in `pybazaar/pyproject.toml`. `pybazaar/tests/mock_lobby.py` has a stand-in
+   chat server and helpers (`free_port`, `wait_for`, `forget_agent_modules`).
+
+For Docker, copy `runtime/listeners/` into the agent's
+`bazaar_server_lobby/agents/<name>agent/` folder along with its other runtime files.
+
+`PyEchoAgent` is a minimal example (`listeners/PresenceGreeter.py`,
+`listeners/EchoActor.py`). A module with another name, or holding several
+classes, isn't found this way; list it in `operation.python_modules`
+(e.g. `operation.python_modules=listeners.helpers`) and decorate each class with
+`@register("<the name used in operation.properties>")`.
+
+If a behaviour would be useful to other agents, put it in pybazaar instead
 and add its Java name to `_BUILTIN` in `core/registry.py`.
 
 ## Differences from Java to know about
