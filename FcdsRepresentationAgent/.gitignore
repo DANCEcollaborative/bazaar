@@ -3,3 +3,9 @@ bazaar/vendor/
 __pycache__/
 *.pyc
 prepared/
+# Runtime secrets and per-room data (never commit)
+capture.key
+apiKeys.properties
+chat_history/
+capture_spool/
+planstatus/

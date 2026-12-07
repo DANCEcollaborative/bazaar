@@ -592,6 +592,12 @@ ul.tab li a:focus, .active {
             if (el) el.textContent = computeSessionId();
         }
 
+        // The phone camera page is served by this same server.
+        function updateSmartphoneUrlDisplay() {
+            var el = document.getElementById('smartphone_url_value');
+            if (el) el.textContent = window.location.origin + '/bazaar/static/camera_fcds-representation.html';
+        }
+
         // Builds the fixed URL for the Nth (1-based) private tab: same
         // server/path-prefix/room/perspective this coordinator page itself
         // was loaded with, but with both the id and user path segments set to
@@ -1065,6 +1071,7 @@ ul.tab li a:focus, .active {
 
 		initColumnResizer();
 		updateSessionIdDisplay();
+		updateSmartphoneUrlDisplay();
 	});
 
     $(window).focus(function()
@@ -1124,7 +1131,7 @@ ul.tab li a:focus, .active {
              pointing to the per-tab User ID labels -- each separated from
              the previous by 8 spaces, all left-justified in reading order. -->
         <div id="tabbar_info" class="tabbar-info">
-            <span class="tabbar-info-text">Smartphone URL: https://bree.lti.cs.cmu.edu/bazaar/static/camera_fcds-representation.html&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Session ID: <span id="session_id_value"></span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;User ID: (see below)</span>
+            <span class="tabbar-info-text">Smartphone URL: <span id="smartphone_url_value"></span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Session ID: <span id="session_id_value"></span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;User ID: (see below)</span>
         </div>
 
         <div id="image_container" class="container">

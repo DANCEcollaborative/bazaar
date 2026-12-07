@@ -6,8 +6,9 @@ source forbids it and is otherwise scaled by the recently-published sources
 (see ``priority.py``). Messages containing ``|||`` go out as several messages.
 
 Ported: proposal selection, step-change cleanup, ``|||`` splitting,
-multimodal formatting. Not yet: PSI output and bot-message history listeners
-(those properties log a warning).
+multimodal formatting, and ``output_bot_message`` (save each outgoing message
+with the listener named by ``history_listener_name``; as in Java, only a
+``ChatMultiHistoryListener`` is supported). Not yet: PSI output (logs a warning).
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from ...core.component import Component
 from ...core.event import Event
 from ...core.registry import register
 from ...util.timer import current_time_millis
-from ..events import MessageEvent
+from ..events import MessageEvent, PrivateMessageEvent
 from ..priority import MACRO, MICRO_LOCAL, AbstractPrioritySource, PriorityEvent
 
 HISTORY_SIZE = 9
@@ -52,9 +53,10 @@ class OutputCoordinator(Component):
         self.output_multimodal = p.get_bool("output_multimodal", False)
         self.use_listener_name = p.get_bool("use_listener_name", False)
         self.between_phrase_delay_ms = p.get_int("between_phrase_delay", 5000)
-        for unsupported in ("output_to_PSI", "output_bot_message"):
-            if p.get_bool(unsupported, False):
-                self.log.warning("%s=true is not supported by the Python port yet; ignoring", unsupported)
+        if p.get_bool("output_to_PSI", False):
+            self.log.warning("output_to_PSI=true is not supported by the Python port yet; ignoring")
+        self.output_bot_message = p.get_bool("output_bot_message", False)
+        self.history_listener_name = p.get("history_listener_name", "LlmChatListener")
         self._last_step_name: Optional[str] = None
         self._remove_step_name: Optional[str] = None
         self._selector: Optional[asyncio.Task] = None
@@ -152,7 +154,26 @@ class OutputCoordinator(Component):
         else:
             self.broadcast(event)
 
+    def _record_bot_message(self, me: MessageEvent) -> None:
+        """``output_bot_message``: give the outgoing message to the history listener."""
+        ic = me.sender if hasattr(me.sender, "get_listener_by_name") else self.agent.get_component("inputCoordinator")
+        history = ic.get_listener_by_name(self.history_listener_name) if ic is not None else None
+        if history is None:
+            self.log.info("history listener %s not found", self.history_listener_name)
+        elif self.history_listener_name == "ChatMultiHistoryListener":
+            if isinstance(me, PrivateMessageEvent):
+                history.handle_private_message_event(ic, me)
+            else:
+                history.handle_message_event(ic, me)
+        elif self.history_listener_name == "ChatHistoryListener":
+            self.log.warning("ChatHistoryListener isn't ported; not saving the agent's message")
+
     async def _publish_message(self, me: MessageEvent) -> None:
+        if self.output_bot_message:
+            try:
+                self._record_bot_message(me)
+            except Exception:
+                self.log.exception("couldn't save the agent's message to the history")
         parts = me.parts()
         if len(parts) == 1:
             if self.output_multimodal:

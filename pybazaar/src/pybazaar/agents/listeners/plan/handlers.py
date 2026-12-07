@@ -19,7 +19,7 @@ from ....util.timer import Timer
 from ...components.output_coordinator import HIGH_PRIORITY
 from ...components.state_memory import StateMemory
 from ...data.prompt_table import PromptTable
-from ...events import MessageEvent, WhiteboardEvent
+from ...events import EndEvent, MessageEvent, WhiteboardEvent
 from ...priority import MACRO, PriorityEvent, PrioritySource
 
 if TYPE_CHECKING:
@@ -198,6 +198,20 @@ class LogoutStepHandler(StepHandler):
     def execute(self, step, executor, source) -> None:
         log.info("step %s: stopping agent", step)
         executor.agent.dispose()
+
+
+@register("basilica2.agents.listeners.plan.EndStepHandler")
+class EndStepHandler(StepHandler):
+    """Send an ``endevent`` to the chat server (the session is over), then go on."""
+
+    def execute(self, step, executor, source) -> None:
+        # Java checks for "end_data" but reads "endData", so the data is always null
+        # unless a step has both attributes. Kept as is.
+        end_data = step.attributes.get("endData") if "end_data" in step.attributes else None
+        log.info("EndStepHandler: sending EndEvent, endData=%s", end_data)
+        ev = EndEvent(source, end_data)
+        source.push_proposal(PriorityEvent.make_blackout_event("EndStep", ev, HIGH_PRIORITY, 5.0, 2, event_type=MACRO))
+        executor.step_done()
 
 
 @register("basilica2.agents.listeners.plan.DoNothingStepHandler")

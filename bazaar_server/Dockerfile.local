@@ -17,7 +17,7 @@ RUN apt-get install -y python3 python3-venv
 # /usr/bazaar, so changes to it don't need a rebuild. Keep this in step with
 # pybazaar/pyproject.toml.
 RUN python3 -m venv /opt/pybazaar-venv \
- && /opt/pybazaar-venv/bin/pip install --no-cache-dir "python-socketio[asyncio-client]>=5.11,<6" "aiohttp>=3.9"
+ && /opt/pybazaar-venv/bin/pip install --no-cache-dir "python-socketio[asyncio-client]>=5.11,<6" "aiohttp>=3.9" "Pillow>=10"
 ENV PYBAZAAR_PYTHON=/opt/pybazaar-venv/bin/python
 ENV PYBAZAAR_SRC=/usr/bazaar/pybazaar/src
 # Agents run from <Agent>/runtime/ folders of the bazaar repo (see bazaar/launch_agent_docker.sh).

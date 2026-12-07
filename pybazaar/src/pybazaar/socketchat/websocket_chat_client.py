@@ -28,6 +28,7 @@ from ..agents.events import (
     DisplayHTMLEvent,
     EndEvent,
     FileEvent,
+    ImageEvent,
     LogEvent,
     LogStateEvent,
     MessageEvent,
@@ -140,7 +141,7 @@ class WebsocketChatClient(Component):
     def _on_updatechat(self, sender: str, message: str, *_):
         message = html.unescape(message or "")
         if CAMERA_FRAME_TAG in message:
-            self.log.debug("ignoring camera frame from %s (ImageEvent not ported yet)", sender)
+            self.broadcast(_image_event(self, sender, message))
         elif message.startswith(SEND_FILE_PREFIX):
             self.broadcast(FileEvent(self, message[len(SEND_FILE_PREFIX) :], "created"))
         else:
@@ -177,6 +178,38 @@ class WebsocketChatClient(Component):
 
     def _on_updateready(self, username: str, state: str, *_):
         self.broadcast(ReadyEvent(self, state == "ready", username))
+
+
+def _int(value: str) -> int:
+    try:
+        return int(value.strip())
+    except ValueError:
+        return 0
+
+
+def _image_event(source: Component, sender: str, message: str) -> ImageEvent:
+    """Parse a camera frame (``from:::Camera_1;%;mimeType:::image/jpeg;%;cameraframe:::<base64>;%;...``)."""
+    fields = {"from": sender, "mimeType": "image/jpeg", "problemId": "", "cameraframe": ""}
+    numbers = {"width": 0, "height": 0, "frameCount": 0}
+    for segment in message.split(MULTIMODAL_DELIM):
+        key, sep, value = segment.partition(WITHIN_MODE_DELIM)
+        if not sep:
+            continue
+        key = key.strip()
+        if key in fields:
+            fields[key] = value  # keep the base64 exactly as sent
+        elif key in numbers:
+            numbers[key] = _int(value)
+    return ImageEvent(
+        source,
+        fields["from"],
+        fields["cameraframe"],
+        fields["mimeType"],
+        numbers["width"],
+        numbers["height"],
+        fields["problemId"],
+        numbers["frameCount"],
+    )
 
 
 def _s(v: Any) -> Optional[str]:

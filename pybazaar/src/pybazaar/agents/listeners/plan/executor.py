@@ -46,6 +46,9 @@ class _PlanSource(PrioritySource):
 @register("basilica2.agents.listeners.plan.PlanExecutor")
 class PlanExecutor(BasilicaAdapter):
     listener_event_classes = (LaunchEvent, StepDoneEvent)
+    #: A step whose type has no handler: True moves on to the next step; False waits
+    #: (until the step's timeout, if any), as Java does.
+    advance_steps_without_handlers = True
 
     def __init__(self, agent, *args, **kwargs):
         super().__init__(agent, "PlanExecutor", *args, **kwargs)

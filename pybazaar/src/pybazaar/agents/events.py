@@ -257,3 +257,62 @@ class LaunchEvent(Event):
 
     def __str__(self) -> str:
         return "Launch Event!"
+
+
+class ImageEvent(Event):
+    """A camera frame from a phone page (``cameraframe:::`` in a multimodal chat message).
+
+    ``sender_username`` is the camera page's chat name, e.g. ``Camera_1``;
+    ``image_base64`` has no ``data:`` prefix.
+    """
+
+    name = "IMAGE_EVENT"
+
+    def __init__(
+        self,
+        sender,
+        sender_username: Optional[str],
+        image_base64: Optional[str],
+        mime_type: Optional[str] = "image/jpeg",
+        width: int = 0,
+        height: int = 0,
+        problem_id: Optional[str] = "",
+        frame_count: int = 0,
+    ):
+        super().__init__(sender)
+        self.sender_username = sender_username if sender_username is not None else "Camera_"
+        self.image_base64 = image_base64 if image_base64 is not None else ""
+        self.mime_type = mime_type if mime_type is not None else "image/jpeg"
+        self.width = width
+        self.height = height
+        self.problem_id = problem_id if problem_id is not None else ""
+        self.frame_count = frame_count
+
+    def __str__(self) -> str:
+        return (
+            f"ImageEvent[frame={self.frame_count} size={self.width}x{self.height} mime={self.mime_type} "
+            f"problem={self.problem_id} from={self.sender_username} base64len={len(self.image_base64)}]"
+        )
+
+
+class PoseEvent(Event):
+    """A pose reported in a multimodal message (``pose:::handraise``), with the sender's location if known."""
+
+    name = "POSE_EVENT"
+
+    def __init__(self, sender, identity: str, pose: str, location: Optional[str] = None):
+        super().__init__(sender)
+        self.identity = identity
+        self.pose = pose
+        self.location = location
+
+
+class BotMessageEvent(Event):
+    """A message the agent itself said, for history listeners (not a ``MessageEvent``, as in Java)."""
+
+    name = "BOT_MESSAGE_EVENT"
+
+    def __init__(self, sender, from_user: str, text: str):
+        super().__init__(sender)
+        self.from_user = from_user
+        self.text = text

@@ -13,6 +13,8 @@ dependencies = [
     # The asyncio client's transport. Listed explicitly because older pip (e.g. Ubuntu
     # 22.04's) doesn't normalise extra names and would skip it.
     "aiohttp>=3.9",
+    # Camera images (LlmCameraListener and agents built on it): hashing, shrinking, rotating.
+    "Pillow>=10",
 ]
 
 [project.optional-dependencies]
@@ -28,4 +30,4 @@ where = ["src"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # pybazaar's own tests, then each agent's (agent-specific tests live with the agent).
-testpaths = ["tests", "../PyEchoAgent/tests", "../JeopardyBigWGUAgent/tests"]
+testpaths = ["tests", "../PyEchoAgent/tests", "../JeopardyBigWGUAgent/tests", "../FcdsRepresentationAgent/tests/pybazaar"]

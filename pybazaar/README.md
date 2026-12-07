@@ -6,7 +6,7 @@ A Python 3 port of the Bazaar / Basilica2 agent framework (`BasilicaCore`,
 agent's `runtime/` folder works with either implementation.
 
 Status: **Phase 5**: the core framework, the TuTalkSlim dialogue engine, the
-tutorial-dialogue behaviours, macro-scripts (plans), the social behaviours, the
+tutorial-dialogue behaviors, macro-scripts (plans), the social behaviors, the
 accountable-talk actors, and launching from the Docker lobby. Two agents run
 end to end over Socket.IO:
 
@@ -49,8 +49,8 @@ docker compose -f docker-compose-dev-apple-m1.yml up -d
   when a room opens. The script runs the Python version for agent folders whose
   `operation.properties` has `operation.implementation=python`, and the jar
   otherwise (see [How the Docker lobby starts agents](#how-the-docker-lobby-starts-agents)).
-* Agents run from their `<Agent>/runtime/` folders, the same ones you run
-  from on your Mac: the whole bazaar repo is mounted into the container at
+* Agents run from their `<Agent>/runtime/` folders, the same ones you can run
+  from locally: the whole bazaar repo is mounted into the container at
   `/usr/bazaar`, so edits to properties, plans, `listeners/*.py` or pybazaar
   take effect at the agent's next launch.
   The lobby (`bazaar_server/`) comes from the same mount, so changes to its
@@ -69,7 +69,7 @@ any case), the room number and the conditions; this starts
 `JeopardyBigWGUAgent/runtime/` in room `jeopardybigwgu01`. Its log goes to
 `JeopardyBigWGUAgent/runtime/logs/`.
 
-### 2. On your Mac, connected to the local Docker lobby
+### 2. Locally, connected to the local Docker lobby
 
 Handy for debugging: the agent runs in your terminal or IDE. With the Docker
 stack running (and pybazaar set up as in [Setup and tests](#setup-and-tests)):
@@ -162,7 +162,7 @@ the older way, also runs in Python, through that script.)
 * Rebuild the images once to get the virtualenv and the lobby on port 443
   (`docker compose -f docker-compose-dev-apple-m1.yml up -d --build bazaar front`).
 * The agent writes its log to `<Agent>/runtime/logs/`, as the jar does.
-* Relative paths in properties files resolve the same way on your Mac and in
+* Relative paths in properties files resolve the same way locally and in
   the container: `../../processes/chat_log.sh` and `../../LightSide/` are the
   repo's `processes/` and `LightSide/` folders.
 
@@ -179,9 +179,9 @@ socket_suburl=/bazsocket/socket.io
 ```
 
 Locally, haproxy also accepts plain http on host port 443 and forwards it to
-the lobby, so an agent run on the Mac outside Docker can use the same value.
+the lobby, so an agent run locally outside Docker can use the same value.
 
-pybazaar agents also honour the `BAZAAR_SOCKET_URL` environment variable,
+pybazaar agents also honor the `BAZAAR_SOCKET_URL` environment variable,
 which the docker-compose files set for the `bazaar` container
 (`http://127.0.0.1:443`). If set, it replaces `socket_url`, so the
 connection for every Python agent can be changed in one place.
@@ -251,7 +251,7 @@ Every class in the [Java → Python map](#java--python-map) can be named this
 way, by its Java name. Run `python -c "from pybazaar.core.registry import
 registered_names; print(*registered_names(), sep='\n')"` for the full list.
 
-The tutor classes have settings for behaviour that Java put in per-agent
+The tutor classes have settings for behavior that Java put in per-agent
 copies, so an agent can choose it in `TutorActor.properties` /
 `TutorTurnWatcher.properties` instead of needing its own class:
 
@@ -271,11 +271,11 @@ The Java ones (`timeout1`, `timeout2`, `start_anyways`, `dialogue_config_file`,
 `dialogue_folder`, `goaheadprompt`, `dontknowprompt`, `moveonprompt`,
 `tutorTimeout`, `interruptForNewDialogues`) work as in Java.
 
-### Agents with their own behaviours
+### Agents with their own behaviors
 
 Everything that belongs to one agent stays in that agent's folder; pybazaar
 holds only shared code. When an agent needs its own version of a shared class,
-or a behaviour of its own:
+or a behavior of its own:
 
 1. Put each class in its own file in `runtime/listeners/`, named exactly
    after the class: `JeopardyTutorActor` goes in `listeners/JeopardyTutorActor.py`.
@@ -308,7 +308,7 @@ classes, isn't found this way; list it in `operation.python_modules`
 (e.g. `operation.python_modules=listeners.helpers`) and decorate each class with
 `@register("<the name used in operation.properties>")`.
 
-If a behaviour would be useful to other agents, put it in pybazaar instead
+If a behavior would be useful to other agents, put it in pybazaar instead
 and add its Java name to `_BUILTIN` in `core/registry.py`.
 
 ## Differences from Java to know about
@@ -352,7 +352,7 @@ and add its Java name to `_BUILTIN` in `core/registry.py`.
 * Output pacing is the same as Java: at most one proposal is published every
   2 s (`OutputCoordinator.DEFAULT_DELAY`, which tests lower), and a prompt
   holds back other output for about its reading time.
-* Social behaviours: before the agent has said anything, its social-turn
+* Social behaviors: before the agent has said anything, its social-turn
   ratio is 0/0, so `RuleBasedTriggerComputer` doesn't trigger (as in Java).
   `SocialController` appends each move to
   `behaviors/tutor/<agent>.tutorbehaviors.txt` only if that folder exists; Java

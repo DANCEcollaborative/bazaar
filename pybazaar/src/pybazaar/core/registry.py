@@ -46,6 +46,10 @@ _BUILTIN: dict[str, str] = {
     "basilica2.agents.listeners.MessageAnnotator": "pybazaar.agents.listeners.message_annotator:MessageAnnotator",
     "basilica2.agents.listeners.PresenceWatcher": "pybazaar.agents.listeners.presence_watcher:PresenceWatcher",
     "basilica2.agents.listeners.IntroductionsHandler": "pybazaar.agents.listeners.introductions_handler:IntroductionsHandler",
+    "basilica2.agents.listeners.MultiModalFilter": "pybazaar.agents.listeners.multimodal_filter:MultiModalFilter",
+    "basilica2.agents.listeners.ChatMultiHistoryListener": "pybazaar.agents.listeners.chat_multi_history_listener:ChatMultiHistoryListener",
+    "basilica2.agents.listeners.LlmCameraListener": "pybazaar.agents.listeners.llm_camera_listener:LlmCameraListener",
+    "basilica2.agents.listeners.PromptActor": "pybazaar.agents.listeners.prompt_actor:PromptActor",
     # Plans and step handlers
     "basilica2.agents.listeners.plan.PlanExecutor": "pybazaar.agents.listeners.plan.executor:PlanExecutor",
     "basilica2.agents.listeners.plan.PromptStepHandler": "pybazaar.agents.listeners.plan.handlers:PromptStepHandler",
@@ -53,6 +57,7 @@ _BUILTIN: dict[str, str] = {
     "basilica2.agents.listeners.plan.WhiteboardStepHandler": "pybazaar.agents.listeners.plan.handlers:WhiteboardStepHandler",
     "basilica2.agents.listeners.plan.ChatLogHandler": "pybazaar.agents.listeners.plan.handlers:ChatLogHandler",
     "basilica2.agents.listeners.plan.LogoutStepHandler": "pybazaar.agents.listeners.plan.handlers:LogoutStepHandler",
+    "basilica2.agents.listeners.plan.EndStepHandler": "pybazaar.agents.listeners.plan.handlers:EndStepHandler",
     "basilica2.agents.listeners.plan.DoNothingStepHandler": "pybazaar.agents.listeners.plan.handlers:DoNothingStepHandler",
     # TutorAgent listeners
     "basilica2.tutor.listeners.TutorialTriggerWatcher": "pybazaar.tutor.listeners.tutorial_trigger_watcher:TutorialTriggerWatcher",

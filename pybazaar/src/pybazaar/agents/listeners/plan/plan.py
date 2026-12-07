@@ -62,11 +62,11 @@ class Step:
                 except Exception:
                     log.exception("step handler %s failed on %s", h, self)
         else:
-            log.warning("No step handlers for step type %s (%s); skipping it", step_type, self.name)
+            log.warning("No step handlers for step type %s (%s)", step_type, self.name)
         ex.update_plan_status_file(self.name)
-        if not handlers:
-            # Java waits here forever (or until the step's timeout); move on instead so a
-            # step type that isn't ported doesn't stop the whole plan.
+        if not handlers and ex.advance_steps_without_handlers:
+            # Java waits here forever (or until the step's timeout); by default move on
+            # instead, so a step type that isn't ported doesn't stop the whole plan.
             ex.step_done()
 
     def __str__(self) -> str:

@@ -47,6 +47,13 @@ class State:
         self.step_type: Optional[str] = None
         self.global_active_listener = ""
         self._more: dict[str, Any] = {}
+        # Latest camera image (base64) and its MIME type, per camera user id ("1" for Camera_1).
+        self._current_image: dict[str, str] = {}
+        self._current_image_mime: dict[str, str] = {}
+        # Multimodal input: locations by student id, and "don't listen while the agent speaks".
+        self._locations: dict[str, str] = {}
+        self.multimodal_dont_listen_while_speaking = False
+        self.multimodal_dont_listen_while_speaking_end = None  # datetime or None
 
     @staticmethod
     def copy(s: "State") -> "State":
@@ -55,7 +62,30 @@ class State:
         news.students = list(s.students)
         news.roles = list(s.roles)
         news._more = dict(s._more)
+        news._current_image = dict(s._current_image)
+        news._current_image_mime = dict(s._current_image_mime)
+        news._locations = dict(s._locations)
         return news
+
+    # --- camera images ----------------------------------------------------------
+    def set_current_image(self, user_id: str, image: str) -> None:
+        self._current_image[user_id] = image
+
+    def get_current_image(self, user_id: str) -> Optional[str]:
+        return self._current_image.get(user_id)
+
+    def set_current_image_mime_type(self, user_id: str, mime_type: str) -> None:
+        self._current_image_mime[user_id] = mime_type
+
+    def get_current_image_mime_type(self, user_id: str) -> Optional[str]:
+        return self._current_image_mime.get(user_id)
+
+    # --- multimodal locations -----------------------------------------------------
+    def get_location(self, sid: str) -> Optional[str]:
+        return self._locations.get(sid)
+
+    def set_location(self, sid: str, location: str) -> None:
+        self._locations[sid] = location
 
     def more(self) -> dict[str, Any]:
         return self._more
