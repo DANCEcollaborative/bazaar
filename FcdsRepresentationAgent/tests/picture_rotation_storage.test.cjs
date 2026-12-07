@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {createPictureRotation}=require('../../bazaar_server/bazaar_server_lobby/lobby/static/representation-picture-rotation.js');
+const {createPictureRotation}=require('../../bazaar_server/lobby/static/representation-picture-rotation.js');
 const settle=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
 function controller(request,extra={}) {
   const applied=[],statuses=[],timers=[];let id=0;

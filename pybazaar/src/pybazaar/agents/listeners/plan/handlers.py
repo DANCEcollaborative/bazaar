@@ -156,7 +156,12 @@ class WhiteboardStepHandler(StepHandler):
 
 @register("basilica2.agents.listeners.plan.ChatLogHandler")
 class ChatLogHandler(StepHandler):
-    """Run ``process_path`` (default ``../../processes/chat_log.sh``) with the room name and ``agent_directory``."""
+    """Run ``process_path`` (default ``../../processes/chat_log.sh``) with the room name.
+
+    The script runs in the agent's runtime folder and writes the chat log to its
+    ``chat_logs/``. An ``agent_directory`` property, if set, is passed on as a
+    second argument, as Java does (the shared script no longer needs it).
+    """
 
     def __init__(self):
         props = load_properties("ChatLogHandler.properties")
@@ -164,7 +169,8 @@ class ChatLogHandler(StepHandler):
         self.agent_directory = props.get("agent_directory", "")
 
     def execute(self, step, executor, source) -> None:
-        args = f"{self.process_path} {source.agent.room_name} {self.agent_directory}".split(" ")
+        # Java splits on spaces and drops the trailing empty argument when agent_directory is unset.
+        args = [a for a in f"{self.process_path} {source.agent.room_name} {self.agent_directory}".split(" ") if a]
         try:
             # Java waits for the script on the agent's thread; run it without blocking the event loop.
             proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)

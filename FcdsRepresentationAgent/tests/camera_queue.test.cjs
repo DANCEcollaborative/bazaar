@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { webcrypto } = require('node:crypto');
 
-const source = fs.readFileSync(path.join(__dirname, '../../bazaar_server/bazaar_server_lobby/lobby/static/camera_fcds-recorded.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../../bazaar_server/lobby/static/camera_fcds-recorded.js'), 'utf8');
 const room = 'fcds-p2-26-fall-1a-room260911999';
 const credential = '2000000000.' + 'a'.repeat(64);
 const settle = async () => { for (let n = 0; n < 80; n++) await Promise.resolve(); };

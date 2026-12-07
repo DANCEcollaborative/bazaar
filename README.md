@@ -62,7 +62,7 @@ These instructions were created using Eclipse IDE for Java Developers, version 2
 - Running
   - In a terminal window
     - cd to the following subdirectory where DANCEcollaborative/bazaar is installed
-      - E.g., `cd ~/git/DANCEcollaborative/bazaar/bazaar_server/bazaar_server_lobby`
+      - E.g., `cd ~/git/DANCEcollaborative/bazaar/bazaar_server`
     - Enter:
       - If running on a Mac with an Intel chip:
         - `docker compose -f docker-compose-dev.yml up --build -d`
@@ -95,11 +95,11 @@ These instructions were created using Eclipse IDE for Java Developers, version 2
 
 ## Install the Bazaar server
   - *Note:* Even though the server files are necessary only for running on a server, including them in a git repo makes it easy to install them on the server with just a `git clone` or `git update`. We keep all the files in the Bazaar repo except for the agents' .jar files, which we leave out to save space.
-  - Server files are in directory [**'bazaar/bazaar_server/bazaar_server_lobby'**](https://github.com/DANCEcollaborative/bazaar/tree/master/bazaar_server/bazaar_server_lobby).
+  - Server files are in directory [**'bazaar_server'**](bazaar_server/).
   - Set up your web server code to route URLs that include
     - '/bazaar' for HTTP protocol or '/bazsocket' for websockets to a port such as '8300'.
     - '/lobby' to a port such as '8400'.
-  - If you are using apache2 for web services, sample files for routing URLs on a Linux Ubuntu system are included in 'bazaar_server_lobby/apache2/'.  
+  - If you are using apache2 for web services, sample files for routing URLs on a Linux Ubuntu system are included in 'bazaar_server/apache2/'.  
     - Install the 'apache2.conf' file in directory '/etc/apache2/', or else update your 'apache2.conf' file with the following lines:  
     <Directory /bazaar>  
     Options Indexes FollowSymLinks  
@@ -125,7 +125,7 @@ These instructions were created using Eclipse IDE for Java Developers, version 2
   - Install [Docker for Linux](https://docs.docker.com/engine/install/).
   - Start Docker: `sudo systemctl start docker`
 ## Set up the server subdirectory on the server 
-  - Again, the ***server subdirectory*** is `bazaar/bazaar_server/bazaar_server_lobby/`
+  - Again, the ***server subdirectory*** is `bazaar/bazaar_server/`
   - Server subdirectory structure:
     - `Dockerfile`
     - `Dockerfile.mysql`
@@ -135,30 +135,27 @@ These instructions were created using Eclipse IDE for Java Developers, version 2
       - All files within subdirectory 'bazaar'.
     - `lobby`
       - All files within subdirectory 'lobby'.
-    - `agents/`
-      - Directory(ies) for the server version(s) of the Bazaar agents that you created above. These contents are described in more detail below. 
-  - In file `bazaar/bazaar_server/bazaar_server_lobby/server_lobby_https.js`, within the `Content-Security-Policy` specification, change every instance of `bazaar.lti.cs.cmu.edu` to your server name.
+    - There is no separate `agents/` directory: agents run from the `runtime/` subdirectories of the top-level agent directories, as described below.
+  - In file `bazaar/bazaar_server/lobby/server_lobby_https.js`, within the `Content-Security-Policy` specification, change every instance of `bazaar.lti.cs.cmu.edu` to your server name.
   - In file `Dockerfile`, replace `MYSQL_ROOT_PASSWORD`, `MYSQL_USER`, and `MYSQL_PASSWORD` with values for your MySQL.
   - In file `docker-compose.yml`, customize ports `8300` and `8400` to the port you used when setting up your web server above.
-### Install a Bazaar agent in the server subdirectory
-  - Create a subdirectory of the `agents/` directory with your agent's name in lowercase. For instance, "ClimateChangeAgent” in the top-level (development) directory should be `climatechangeagent` in the server directory.
-  - Copy all of the files within the `runtime` subdirectory of the top-level (development) version of your agent — but not the ‘runtime/‘ directory itself — to your agent's server subdirectory.
-  - Within the copied `runtime` subdirectory, customize the agent's `properties/WebsocketChatClient.properties` file. A sample version is provided for ClimateChangeAgent in [this location](https://github.com/DANCEcollaborative/bazaar/tree/master/ClimateChangeAgent/runtime/properties).
-    - Comment out line 'socket_url=[http://127.0.0.1](http://127.0.0.1)' if necessary by inserting '#' at the beginning of the line.
-    - Make sure the line `socket_url=[http://bazaar.lti.cs.cmu.edu:8300](http://bazaar.lti.cs.cmu.edu:8300)` is not commented out. **Customize `bazaar.lti.cs.cmu.edu:8300` with your server name and  port number for Bazaar.**
-  - If you'll want chat logs, make sure there is a `chat_logs` directory within your agent's server subdirectory. (Automatic chat logs can be set up using a step in your agent's `plan_steps.xml` file like the step `<step type="chatlog" delay="2" >CHAT_LOGS</step>)` in ClimateChangeAgent's `plan_steps.xml file`.)
-  - Create a runnable .jar file and place it in the agent’s `runtime/` directory. For instance, using Eclipse:
+### Install a Bazaar agent on the server
+  - Agents run on the server from the same `runtime/` subdirectory you use in the IDE, e.g. `ClimateChangeAgent/runtime/`. Nothing is copied: docker-compose mounts the whole repository into the `bazaar` container at `/usr/pazaar`, and `bazaar_server/bazaar/launch_agent_docker.sh` picks the top-level directory whose name, ignoring case, is the room name plus `agent` (room `climatechange` runs `ClimateChangeAgent/runtime/`).
+  - `properties/WebsocketChatClient.properties` is the same everywhere (`socket_url=http://127.0.0.1:443`), so it needs no changes for the server.
+  - If you'll want chat logs, make sure there is a `chat_logs` directory within your agent's `runtime/` directory. (Automatic chat logs can be set up using a step in your agent's `plan_steps.xml` file like the step `<step type="chatlog" delay="2" >CHAT_LOGS</step>)` in ClimateChangeAgent's `plan_steps.xml file`.)
+  - For a Java agent, create a runnable .jar file named after the agent in lowercase and place it in the agent’s `runtime/` directory (e.g. `ClimateChangeAgent/runtime/climatechangeagent.jar`). Jar files are not committed to the repository, so copy the jar to the server's `runtime/` directory too. For instance, using Eclipse:
     - In Package Explorer view, right click on the agent’s package name (e.g. ‘ClimateChangeAgent’) and select “Export.”
     - Select an export wizard: Under Java, select “Runnable JAR file,” then select “Next.”
     - Runnable JAR File Specification
       - Launch configuration: Select one from the dropdown. If you’ve created the agent like most agents, there will probably be an option for `NewAgentOperation - <your agent’s name>`.
-      - Export destination: Browse to select '<your agent directory name>/runtime/<your agent name>.jar’.
+      - Export destination: Browse to select '<your agent directory name>/runtime/<your agent name in lowercase>.jar’.
       - Select “Finish.”
     - You’ll get some warnings that you can ignore, so just press “OK.”
       - “This operation repacks referenced libraries. …”
       - "JAR export finished with warnings. …”
+  - A Python agent (`operation.implementation=python` in `properties/operation.properties`) needs no jar; see `pybazaar/README.md`.
 ## Start the Docker containers:
-- `cd <your base directory>/bazaar/bazaar_server/bazaar_server_lobby`
+- `cd <your base directory>/bazaar/bazaar_server`
 - `sudo docker compose up --build -d`
 
 # Using a browser, start a Bazaar agent on a Linux server

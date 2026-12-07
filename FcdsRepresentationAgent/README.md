@@ -91,7 +91,7 @@ Deployment and browser-test evidence is recorded in the project docs; historical
 
 ## Picture orientation
 
-The served pages in `bazaar_server/bazaar_server_lobby/lobby/html_pages/` and
+The served pages in `bazaar_server/lobby/html_pages/` and
 `lobby/static/` are the source for the private picture viewer and recorded camera.
 The corresponding `ui/` paths are links to these files so preparation uses
 the same pages rather than overwriting them with older copies.

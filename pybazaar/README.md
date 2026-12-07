@@ -41,7 +41,7 @@ Commands are run from the Pazaar folder unless noted.
 Start the stack:
 
 ```bash
-cd bazaar_server/bazaar_server_lobby
+cd bazaar_server
 docker compose -f docker-compose-dev-apple-m1.yml up -d
 ```
 
@@ -49,9 +49,10 @@ docker compose -f docker-compose-dev-apple-m1.yml up -d
   when a room opens. The script runs the Python version for agent folders whose
   `operation.properties` has `operation.implementation=python`, and the jar
   otherwise (see [How the Docker lobby starts agents](#how-the-docker-lobby-starts-agents)).
-* Agent folders are in `bazaar_server_lobby/agents/<name>agent/` and are
-  mounted into the container, as is pybazaar's code, so edits to properties,
-  plans, `listeners/*.py` or pybazaar take effect at the agent's next launch.
+* Agents run from their `<Agent>/runtime/` folders, the same ones you run
+  from on your Mac: the whole Pazaar repo is mounted into the container at
+  `/usr/pazaar`, so edits to properties, plans, `listeners/*.py` or pybazaar
+  take effect at the agent's next launch.
   Only changes to `Dockerfile.local`, the lobby's `.js` files or
   `ha-proxy/haproxy.cfg` need a rebuild (`up -d --build bazaar front`).
 
@@ -61,9 +62,10 @@ To start an agent by hand without going through the lobby:
 docker exec -d -w /usr/bazaar/bazaar bazaar bash ./launch_agent_docker.sh jeopardybigwgu 01 ""
 ```
 
-The arguments are the folder name without `agent`, the room number and the
-conditions; this starts the agent in room `jeopardybigwgu01`. Its log goes to
-`agents/jeopardybigwguagent/logs/`.
+The arguments are the room name (the agent's folder name without `Agent`, in
+any case), the room number and the conditions; this starts
+`JeopardyBigWGUAgent/runtime/` in room `jeopardybigwgu01`. Its log goes to
+`JeopardyBigWGUAgent/runtime/logs/`.
 
 ### 2. On your Mac, connected to the local Docker lobby
 
@@ -136,24 +138,31 @@ See [Writing an agent](#writing-an-agent) for details.
 
 ## How the Docker lobby starts agents
 
-The lobby starts agents with `bazaar_server/bazaar_server_lobby/bazaar/launch_agent_docker.sh`.
-If the agent's `properties/operation.properties` (under
-`bazaar_server_lobby/agents/<name>agent/`) has `operation.implementation=python`,
-the script runs `python -m pybazaar` in that folder instead of the jar, with
-the same flags. `agents/jeopardybigwguagent/` has it. Java ignores the key, so
-the same folder still works with the jar. (A folder with an `agent.py` script,
+The lobby starts agents with `bazaar_server/bazaar/launch_agent_docker.sh ROOM NUM CONDITIONS`.
+The script finds the agent's folder in the Pazaar repo, mounted at
+`/usr/pazaar` (`BAZAAR_AGENTS_ROOT`): the top-level folder whose name, ignoring
+case, is `ROOM` + `agent`, with a `runtime/` folder. Room `jeopardybigwgu`
+runs `JeopardyBigWGUAgent/runtime/`. A Java agent's jar goes in that
+`runtime/` folder as `<room>agent.jar` (e.g. `jeopardybigwguagent.jar`; jars
+are git-ignored). If the agent's `properties/operation.properties` has
+`operation.implementation=python`, the script runs `python -m pybazaar` there
+instead of the jar, with the same flags. Jeopardy has it. Java ignores the key,
+so the same folder still works with the jar. (A folder with an `agent.py` script,
 the older way, also runs in Python, through that script.)
 
 * `BAZAAR_AGENT_IMPL=java` (in the `bazaar` container's environment) runs the
   jars even for Python agents; `=python` runs every agent in Python.
 * The images (`Dockerfile`, `Dockerfile.local`) have a virtualenv at
   `/opt/pybazaar-venv` with pybazaar's dependency (python-socketio). The
-  docker-compose files mount `pybazaar/` read-only at `/usr/bazaar/pybazaar`,
+  docker-compose files mount `pybazaar/` read-only at `/usr/pazaar/pybazaar`,
   so changes to pybazaar don't need an image rebuild; changes to its
   dependencies (`pyproject.toml`) need the same change in the Dockerfiles.
 * Rebuild the images once to get the virtualenv and the lobby on port 443
   (`docker compose -f docker-compose-dev-apple-m1.yml up -d --build bazaar front`).
-* The agent writes its log to `agents/<name>agent/logs/`, as the jar does.
+* The agent writes its log to `<Agent>/runtime/logs/`, as the jar does.
+* Relative paths in properties files resolve the same way on your Mac and in
+  the container: `../../processes/chat_log.sh` and `../../LightSide/` are the
+  repo's `processes/` and `LightSide/` folders.
 
 ### One `socket_url` for every machine
 
@@ -289,8 +298,7 @@ or a behaviour of its own:
    in `pybazaar/pyproject.toml`. `pybazaar/tests/mock_lobby.py` has a stand-in
    chat server and helpers (`free_port`, `wait_for`, `forget_agent_modules`).
 
-For Docker, copy `runtime/listeners/` into the agent's
-`bazaar_server_lobby/agents/<name>agent/` folder along with its other runtime files.
+Docker runs the same `runtime/` folder, so there is nothing to copy.
 
 `PyEchoAgent` is a minimal example (`listeners/PresenceGreeter.py`,
 `listeners/EchoActor.py`). A module with another name, or holding several

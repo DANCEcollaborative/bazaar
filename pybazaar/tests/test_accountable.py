@@ -21,7 +21,7 @@ from pybazaar.agents.events import MessageEvent
 from pybazaar.util import sysprops
 from pybazaar.util.timer import set_time_scale
 
-DOCKER_JEOPARDY = Path(__file__).resolve().parents[2] / "bazaar_server" / "bazaar_server_lobby" / "agents" / "jeopardybigwguagent"
+JEOPARDY_RUNTIME = Path(__file__).resolve().parents[2] / "JeopardyBigWGUAgent" / "runtime"
 _names = itertools.count()
 
 
@@ -255,10 +255,10 @@ def test_trigger_ratios(env):
     assert not explain.should_trigger_on_candidate(_student_says("because x", "ann", "EXPLANATION_CONTRIBUTION"))
 
 
-@pytest.mark.skipif(not DOCKER_JEOPARDY.exists(), reason="Docker Jeopardy folder not present")
-def test_docker_jeopardy_properties_load(monkeypatch):
-    """The real properties files of the Docker Jeopardy agent parse without errors."""
-    monkeypatch.chdir(DOCKER_JEOPARDY)
+@pytest.mark.skipif(not JEOPARDY_RUNTIME.exists(), reason="Jeopardy runtime not present")
+def test_jeopardy_accountable_properties_load(monkeypatch):
+    """The real properties files of the Jeopardy agent parse without errors."""
+    monkeypatch.chdir(JEOPARDY_RUNTIME)
     fake = types.ModuleType("pybazaar.accountable.sentence_matcher")
     fake.SynonymSentenceMatcher = FakeMatcher
     monkeypatch.setitem(sys.modules, "pybazaar.accountable.sentence_matcher", fake)

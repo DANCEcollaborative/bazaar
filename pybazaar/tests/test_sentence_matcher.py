@@ -28,7 +28,7 @@ from pybazaar.accountable import wordnet as wn
 from pybazaar.util import sysprops
 
 ROOT = Path(__file__).resolve().parents[2]
-AGENT_DIR = ROOT / "bazaar_server/bazaar_server_lobby/agents/jeopardybigwguagent/accountable"
+AGENT_DIR = ROOT / "JeopardyBigWGUAgent/runtime/accountable"
 WNHOME = ROOT / "JeopardyBigWGUAgent/runtime"
 FIXTURE = Path(os.environ.get("PYBAZAAR_MATCHER_FIXTURE",
                               Path(__file__).parent / "data/sentence_matcher/java_expected.json.gz"))

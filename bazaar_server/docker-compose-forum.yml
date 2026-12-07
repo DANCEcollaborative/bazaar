@@ -1,0 +1,53 @@
+version: '3.8'
+# Keep the project name from when this folder was bazaar_server/bazaar_server_lobby, so
+# the existing volumes (the lobby's MySQL data) and network are still used.
+name: bazaar_server_lobby
+volumes:
+  mysql_data:
+  shared:
+    driver: local
+ 
+services:
+  nodechat:
+    build:
+       context: ./
+       dockerfile: Dockerfile.mysql
+    container_name: nodechat_lobby
+    volumes:    
+     - mysql_data:/var/lib/mysql
+     - shared:/mysql-files 
+    environment:
+      MYSQL_ROOT_PASSWORD: smoot
+      MYSQL_USER: "local"
+      MYSQL_PASSWORD: "local"
+    ports:
+    - "8306:3306"
+    - "8500:8500" 
+    networks:
+    - bazaar-net
+  bazaar:
+    build: 
+       context: ./
+       dockerfile: Dockerfile.forum
+    container_name: bazaar_lobby
+    environment:
+      # Where pybazaar agents in this container reach the lobby. The lobby runs in this
+      # container and listens on 443 in every image, so this is the same everywhere.
+      BAZAAR_SOCKET_URL: "http://127.0.0.1:443"
+    depends_on:
+     - nodechat
+    ports:
+     - "8000:8000"
+     - "8001:8001"
+     - "8300:443"
+     - "8400:444"
+     - "5555:5555"
+    volumes:
+     - shared:/mysql-files
+     # The Pazaar repository: agents run from <Agent>/runtime/ folders in it.
+     - ..:/usr/pazaar
+    networks:
+    - bazaar-net
+networks:
+  bazaar-net:
+    driver: bridge

@@ -1,7 +1,7 @@
 """A tiny stand-in for the lobby's Socket.IO chat server, for tests and local demos.
 
 Implements only what agents and simple clients use, with the same event names
-and argument order as ``bazaar_server_lobby/lobby/server_lobby_https.js``:
+and argument order as ``bazaar_server/lobby/server_lobby_https.js``:
 ``adduser``, ``sendchat``, ``sendchatwithroom``, ``sendimage`` in; ``updatechat``,
 ``updateusers``, ``updatepresence``, ``updateimage`` out.
 

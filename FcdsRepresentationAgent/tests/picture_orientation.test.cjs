@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const root=path.join(__dirname,'../../bazaar_server/bazaar_server_lobby/lobby');
+const root=path.join(__dirname,'../../bazaar_server/lobby');
 const html=fs.readFileSync(path.join(root,'html_pages/representation-private-space.html'),'utf8');
 function section(start,end){const a=html.indexOf(start),b=html.indexOf(end,a);assert(a>=0&&b>a);return html.slice(a,b);}
 function viewer(){
