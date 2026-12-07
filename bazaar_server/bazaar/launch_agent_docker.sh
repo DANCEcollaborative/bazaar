@@ -10,11 +10,11 @@ height=${6:-180};
 rows=4;
 
 jar_name= "talk"
-# Agents run from the runtime/ folder of their top-level directory in the Pazaar repo,
-# which docker-compose mounts at BAZAAR_AGENTS_ROOT (default /usr/pazaar). The room
+# Agents run from the runtime/ folder of their top-level directory in the bazaar repo,
+# which docker-compose mounts at BAZAAR_AGENTS_ROOT (default /usr/bazaar). The room
 # name picks the directory, ignoring case: room "jeopardybigwgu" runs
 # JeopardyBigWGUAgent/runtime/ (where a Java agent's jar is jeopardybigwguagent.jar).
-agents_root=${BAZAAR_AGENTS_ROOT:-/usr/pazaar}
+agents_root=${BAZAAR_AGENTS_ROOT:-/usr/bazaar}
 wanted=$(echo "${roomname}agent" | tr '[:upper:]' '[:lower:]')
 agentdir=""
 for d in "$agents_root"/*/; do
@@ -55,7 +55,7 @@ if [ "$impl" = "auto" ] && { [ -f agent.py ] || grep -Eq '^[[:space:]]*operation
 fi
 if [ "$impl" = "python" ]; then
 	pybazaar_python=${PYBAZAAR_PYTHON:-/opt/pybazaar-venv/bin/python}
-	pybazaar_src=${PYBAZAAR_SRC:-/usr/pazaar/pybazaar/src}
+	pybazaar_src=${PYBAZAAR_SRC:-/usr/bazaar/pybazaar/src}
 	if [ -f agent.py ]; then entry=agent.py; else entry="-m pybazaar"; fi
 	echo PYTHONPATH="$pybazaar_src" nohup $pybazaar_python $entry -room $roomname$roomID -out logs -x$x -y$y -condition "$condition" -launch
 	PYTHONPATH="$pybazaar_src${PYTHONPATH:+:$PYTHONPATH}" nohup $pybazaar_python $entry -room $roomname$roomID -out logs -x$x -y$y -condition "$condition" -launch &

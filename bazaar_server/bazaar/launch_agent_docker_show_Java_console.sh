@@ -10,11 +10,11 @@ height=${6:-180};
 rows=4;
 
 jar_name="talk"
-# Agents run from the runtime/ folder of their top-level directory in the Pazaar repo,
-# which docker-compose mounts at BAZAAR_AGENTS_ROOT (default /usr/pazaar). The room
+# Agents run from the runtime/ folder of their top-level directory in the bazaar repo,
+# which docker-compose mounts at BAZAAR_AGENTS_ROOT (default /usr/bazaar). The room
 # name picks the directory, ignoring case: room "jeopardybigwgu" runs
 # JeopardyBigWGUAgent/runtime/ (where a Java agent's jar is jeopardybigwguagent.jar).
-agents_root=${BAZAAR_AGENTS_ROOT:-/usr/pazaar}
+agents_root=${BAZAAR_AGENTS_ROOT:-/usr/bazaar}
 wanted=$(echo "${roomname}agent" | tr '[:upper:]' '[:lower:]')
 agentdir=""
 for d in "$agents_root"/*/; do

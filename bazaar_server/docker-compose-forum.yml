@@ -44,8 +44,8 @@ services:
      - "5555:5555"
     volumes:
      - shared:/mysql-files
-     # The Pazaar repository: agents run from <Agent>/runtime/ folders in it.
-     - ..:/usr/pazaar
+     # The bazaar repository: agents run from <Agent>/runtime/ folders in it.
+     - ..:/usr/bazaar
     networks:
     - bazaar-net
 networks:

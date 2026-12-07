@@ -9,11 +9,16 @@ RUN apt-get install -y nodejs
 RUN apt-get update && apt-get install -y default-mysql-client
 RUN apt-get install python3
 
-WORKDIR /usr/bazaar/
+# The lobby lives at /usr/bazaar/bazaar_server, where it is in the repo, because
+# docker-compose mounts the whole bazaar repo over /usr/bazaar. Its node modules go in
+# /usr/node_modules, outside that mount; Node finds them by searching parent folders.
+# (Don't run npm install in the repo's bazaar_server/lobby: a host node_modules there
+# would be used instead.)
+WORKDIR /usr/bazaar/bazaar_server/
 
 COPY . ./
 
-RUN cd lobby && npm install && cd ..
+RUN cd lobby && npm install && mv node_modules /usr/node_modules
 
 EXPOSE 443 444 5555
 

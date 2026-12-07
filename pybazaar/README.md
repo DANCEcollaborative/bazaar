@@ -34,7 +34,7 @@ This runs pybazaar's own tests (`pybazaar/tests/`) and each agent's
 There are three ways, depending on where the lobby runs. All of them use the
 same agent folder and the same `socket_url=http://127.0.0.1:443`
 (see [One `socket_url` for every machine](#one-socket_url-for-every-machine)).
-Commands are run from the Pazaar folder unless noted.
+Commands are run from the bazaar repo folder unless noted.
 
 ### 1. Inside the local Docker stack (closest to the server)
 
@@ -50,16 +50,18 @@ docker compose -f docker-compose-dev-apple-m1.yml up -d
   `operation.properties` has `operation.implementation=python`, and the jar
   otherwise (see [How the Docker lobby starts agents](#how-the-docker-lobby-starts-agents)).
 * Agents run from their `<Agent>/runtime/` folders, the same ones you run
-  from on your Mac: the whole Pazaar repo is mounted into the container at
-  `/usr/pazaar`, so edits to properties, plans, `listeners/*.py` or pybazaar
+  from on your Mac: the whole bazaar repo is mounted into the container at
+  `/usr/bazaar`, so edits to properties, plans, `listeners/*.py` or pybazaar
   take effect at the agent's next launch.
-  Only changes to `Dockerfile.local`, the lobby's `.js` files or
-  `ha-proxy/haproxy.cfg` need a rebuild (`up -d --build bazaar front`).
+  The lobby (`bazaar_server/`) comes from the same mount, so changes to its
+  `.js` files need only a restart (`docker compose -f ... restart bazaar`).
+  Changes to `Dockerfile.local`, `lobby/package.json` or `ha-proxy/haproxy.cfg`
+  need a rebuild (`up -d --build bazaar front`).
 
 To start an agent by hand without going through the lobby:
 
 ```bash
-docker exec -d -w /usr/bazaar/bazaar bazaar bash ./launch_agent_docker.sh jeopardybigwgu 01 ""
+docker exec -d -w /usr/bazaar/bazaar_server/bazaar bazaar bash ./launch_agent_docker.sh jeopardybigwgu 01 ""
 ```
 
 The arguments are the room name (the agent's folder name without `Agent`, in
@@ -139,8 +141,8 @@ See [Writing an agent](#writing-an-agent) for details.
 ## How the Docker lobby starts agents
 
 The lobby starts agents with `bazaar_server/bazaar/launch_agent_docker.sh ROOM NUM CONDITIONS`.
-The script finds the agent's folder in the Pazaar repo, mounted at
-`/usr/pazaar` (`BAZAAR_AGENTS_ROOT`): the top-level folder whose name, ignoring
+The script finds the agent's folder in the bazaar repo, mounted at
+`/usr/bazaar` (`BAZAAR_AGENTS_ROOT`): the top-level folder whose name, ignoring
 case, is `ROOM` + `agent`, with a `runtime/` folder. Room `jeopardybigwgu`
 runs `JeopardyBigWGUAgent/runtime/`. A Java agent's jar goes in that
 `runtime/` folder as `<room>agent.jar` (e.g. `jeopardybigwguagent.jar`; jars
@@ -154,7 +156,7 @@ the older way, also runs in Python, through that script.)
   jars even for Python agents; `=python` runs every agent in Python.
 * The images (`Dockerfile`, `Dockerfile.local`) have a virtualenv at
   `/opt/pybazaar-venv` with pybazaar's dependency (python-socketio). The
-  docker-compose files mount `pybazaar/` read-only at `/usr/pazaar/pybazaar`,
+  docker-compose files mount `pybazaar/` read-only at `/usr/bazaar/pybazaar`,
   so changes to pybazaar don't need an image rebuild; changes to its
   dependencies (`pyproject.toml`) need the same change in the Dockerfiles.
 * Rebuild the images once to get the virtualenv and the lobby on port 443

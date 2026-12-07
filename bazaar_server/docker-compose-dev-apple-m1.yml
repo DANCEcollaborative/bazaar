@@ -39,9 +39,9 @@ services:
      - nodechat
     volumes:
      - shared:/mysql-files
-     # The Pazaar repository: agents run from <Agent>/runtime/ folders in it.
-     - ..:/usr/pazaar
-     - ../pybazaar:/usr/pazaar/pybazaar:ro
+     # The bazaar repository: agents run from <Agent>/runtime/ folders in it.
+     - ..:/usr/bazaar
+     - ../pybazaar:/usr/bazaar/pybazaar:ro
     platform: linux/amd64
     networks:
      - bazaar-net
