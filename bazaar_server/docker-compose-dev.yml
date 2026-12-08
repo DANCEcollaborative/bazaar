@@ -1,7 +1,9 @@
 version: '3.8'
-# Keep the project name from when this folder was bazaar_server/bazaar_server_lobby, so
-# the existing volumes (the lobby's MySQL data) and network are still used.
-name: bazaar_server_lobby
+# Project and container names differ from bazaar-classic (project bazaar_server_lobby,
+# containers nodechat_lobby/bazaar_lobby), so the two stacks never take over each other's
+# containers or share a MySQL volume. Both still publish the same host ports, so run
+# one stack at a time on a host.
+name: bazaar
 volumes:
   mysql_data:
   shared:
@@ -12,7 +14,7 @@ services:
     build:
        context: ./
        dockerfile: Dockerfile.mysql
-    container_name: nodechat_lobby
+    container_name: bazaar_nodechat
     volumes:    
      - mysql_data:/var/lib/mysql
      - shared:/mysql-files 
@@ -46,7 +48,7 @@ services:
   front:
     build: ./ha-proxy
     image: bazaar/haproxy
-    container_name: bazaar-haproxy
+    container_name: bazaar_haproxy
     ports:
       - "80:80"
       - "443:443"
