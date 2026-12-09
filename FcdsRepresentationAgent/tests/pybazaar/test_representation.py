@@ -837,7 +837,7 @@ async def test_agent_end_to_end_with_mock_services(fcds):
 
         spool = list((fcds.runtime / "capture_spool").glob("*.jsonl"))
         kinds = {json.loads(line)["event_type"] for f in spool for line in f.read_text().splitlines()}
-        assert {"activity.presence", "activity.phase", "chat.input", "tutor.request", "tutor.response"} <= kinds
+        assert {"activity.presence", "activity.phase", "activity.personal_tutor", "chat.input", "tutor.request", "tutor.response"} <= kinds, kinds
         history = list((fcds.runtime / "chat_history").glob("OPEBot_*.jsonl"))
         assert history and "What is r[0]?" in history[0].read_text()
     finally:
